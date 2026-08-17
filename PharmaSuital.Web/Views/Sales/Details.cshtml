@@ -1,0 +1,355 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 3. SALE DETAILS VIEW (Sales/Details.cshtml) -->
+@model Sale
+@{
+    ViewData["Title"] = "Sale Details";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1><i class="bi bi-receipt"></i> Sale Details</h1>
+        <p class="text-muted">Invoice #@Model.InvoiceNumber</p>
+    </div>
+    <div>
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Sales
+        </a>
+        <a asp-action="DownloadInvoice" asp-route-invoiceNumber="@Model.InvoiceNumber"
+           class="btn btn-outline-primary">
+            <i class="bi bi-download"></i> Download Invoice
+        </a>
+        @if (!Model.IsReturned)
+        {
+            <a asp-action="Return" asp-route-id="@Model.Id" class="btn btn-warning">
+                <i class="bi bi-arrow-counterclockwise"></i> Process Return
+            </a>
+        }
+    </div>
+</div>
+
+<div class="row">
+    <!-- Sale Information -->
+    <div class="col-md-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5><i class="bi bi-info-circle"></i> Sale Information</h5>
+            </div>
+            <div class="card-body">
+                <dl class="row">
+                    <dt class="col-sm-4">Invoice #:</dt>
+                    <dd class="col-sm-8"><strong>@Model.InvoiceNumber</strong></dd>
+
+                    <dt class="col-sm-4">Date:</dt>
+                    <dd class="col-sm-8">
+                        @Model.SaleDate.ToString("MMMM dd, yyyy")<br>
+                        <small class="text-muted">@Model.SaleDate.ToString("hh:mm tt")</small>
+                    </dd>
+
+                    <dt class="col-sm-4">Sold By:</dt>
+                    <dd class="col-sm-8">@Model.SoldBy?.FirstName @Model.SoldBy?.LastName</dd>
+
+                    <dt class="col-sm-4">Location:</dt>
+                    <dd class="col-sm-8">
+                        @Model.Location?.Name<br>
+                        <small class="text-muted">@Model.Location?.Type</small>
+                    </dd>
+
+                    <dt class="col-sm-4">Status:</dt>
+                    <dd class="col-sm-8">
+                        @if (Model.IsReturned)
+                        {
+                            <span class="badge bg-danger">Returned</span>
+                        
+                            <br>
+                            <small class="text-muted">@Model.ReturnedAt?.ToString("MMM dd, yyyy")</small>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">Completed</span>
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+
+        <!-- Client Information -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5><i class="bi bi-person"></i> Client Information</h5>
+            </div>
+            <div class="card-body">
+                @if (Model.Client != null)
+                {
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="avatar-circle me-3">
+                            <span class="initials">
+                                @Model.Client.FirstName[0]@Model.Client.LastName[0]
+                            </span>
+                        </div>
+                        <div>
+                            <strong>@Model.Client.FirstName @Model.Client.LastName</strong><br>
+                            <small class="text-muted">Client ID: #@Model.Client.Id.ToString("D4")</small>
+                        </div>
+                    </div>
+
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4">Phone:</dt>
+                        <dd class="col-sm-8">
+                            <a href="tel:@Model.Client.Phone">@Model.Client.Phone</a>
+                        </dd>
+
+                        @if (!string.IsNullOrEmpty(Model.Client.Email))
+                        {
+                            <dt class="col-sm-4">Email:</dt>
+                            <dd class="col-sm-8">
+                                <a href="mailto:@Model.Client.Email">@Model.Client.Email</a>
+                            </dd>
+                        }
+                    </dl>
+
+                    <div class="mt-3">
+                        <a asp-controller="Clients" asp-action="Details" asp-route-id="@Model.Client.Id"
+                           class="btn btn-sm btn-outline-primary w-100">
+                            <i class="bi bi-eye"></i> View Client Profile
+                        </a>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center text-muted py-3">
+                        <i class="bi bi-person-x" style="font-size: 2rem;"></i>
+                        <p class="mt-2 mb-0">Walk-in Client</p>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Prescription Information -->
+        @if (Model.HasPrescription)
+        {
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-prescription"></i> Prescription Information</h5>
+                </div>
+                <div class="card-body">
+                    @if (!string.IsNullOrEmpty(Model.DoctorName))
+                    {
+                        <div class="mb-3">
+                            <label class="form-label text-muted">Doctor</label>
+                            <p class="mb-0">@Model.DoctorName</p>
+                            @if (!string.IsNullOrEmpty(Model.DoctorLicense))
+                            {
+                                <small class="text-muted">License: @Model.DoctorLicense</small>
+                            }
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrEmpty(Model.PrescriptionImagePath))
+                    {
+                        <div class="mb-3">
+                            <label class="form-label text-muted">Prescription Image</label>
+                            <div class="text-center">
+                                <a href="@Model.PrescriptionImagePath" target="_blank" class="btn btn-outline-info btn-sm">
+                                    <i class="bi bi-image"></i> View Prescription
+                                </a>
+                            </div>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrEmpty(Model.PrescriptionText))
+                    {
+                        <div class="mb-3">
+                            <label class="form-label text-muted">Prescription Notes</label>
+                            <div class="card">
+                                <div class="card-body">
+                                    <p class="mb-0">@Model.PrescriptionText</p>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Sale Items & Payment -->
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="bi bi-cart-check"></i> Sale Items</h5>
+                <span class="badge bg-primary">@Model.SaleItems.Count items</span>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Quantity</th>
+                                <th>Unit Price</th>
+                                <th>Discount</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.SaleItems)
+                            {
+                                <tr>
+                                    <td>
+                                        <div>
+                                            <strong>@item.Product?.Name</strong><br>
+                                            <small class="text-muted">
+                                                @item.Product?.GenericName<br>
+                                                Batch: @(item.Batch?.BatchNumber ?? "N/A")
+                                            </small>
+                                        </div>
+                                    </td>
+                                    <td>@item.Quantity</td>
+                                    <td>@item.UnitPrice.ToString("C")</td>
+                                    <td>@item.Discount.ToString("C")</td>
+                                    <td><strong>@item.TotalPrice.ToString("C")</strong></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payment Summary -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5><i class="bi bi-cash-stack"></i> Payment Summary</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label text-muted">Payment Method</label>
+                            <div class="d-flex align-items-center">
+                                <span class="badge bg-@(Model.PaymentMethod == "Cash" ? "success" : "primary") me-2">
+                                    @Model.PaymentMethod
+                                </span>
+                                @if (!string.IsNullOrEmpty(Model.PaymentReference))
+                                {
+                                    <small class="text-muted">Ref: @Model.PaymentReference</small>
+                                }
+                            </div>
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(Model.Notes))
+                        {
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Sale Notes</label>
+                                <div class="card">
+                                    <div class="card-body">
+                                        <p class="mb-0">@Model.Notes</p>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <tr>
+                                    <th>Subtotal:</th>
+                                    <td class="text-end">@Model.SubTotal.ToString("C")</td>
+                                </tr>
+                                <tr>
+                                    <th>Tax (5%):</th>
+                                    <td class="text-end">@Model.TaxAmount.ToString("C")</td>
+                                </tr>
+                                <tr>
+                                    <th>Discount:</th>
+                                    <td class="text-end text-danger">-@Model.DiscountAmount.ToString("C")</td>
+                                </tr>
+                                <tr class="table-active">
+                                    <th><strong>Total Amount:</strong></th>
+                                    <td class="text-end"><strong class="text-success">@Model.TotalAmount.ToString("C")</strong></td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Return Information -->
+        @if (Model.IsReturned && Model.Return != null)
+        {
+            <div class="card">
+                <div class="card-header bg-warning">
+                    <h5 class="mb-0"><i class="bi bi-arrow-counterclockwise"></i> Return Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <dl class="row">
+                                <dt class="col-sm-4">Return Date:</dt>
+                                <dd class="col-sm-8">@Model.Return.ReturnDate.ToString("MMMM dd, yyyy")</dd>
+
+                                <dt class="col-sm-4">Processed By:</dt>
+                                <dd class="col-sm-8">@Model.Return.ProcessedBy?.FirstName @Model.Return.ProcessedBy?.LastName</dd>
+
+                                <dt class="col-sm-4">Refund Method:</dt>
+                                <dd class="col-sm-8">@Model.Return.RefundMethod</dd>
+                            </dl>
+                        </div>
+                        <div class="col-md-6">
+                            <dl class="row">
+                                <dt class="col-sm-4">Refund Amount:</dt>
+                                <dd class="col-sm-8">
+                                    <strong class="text-danger">@Model.Return.RefundAmount.ToString("C")</strong>
+                                </dd>
+
+                                <dt class="col-sm-4">Reason:</dt>
+                                <dd class="col-sm-8">@Model.Return.Reason</dd>
+                            </dl>
+
+                            @if (!string.IsNullOrEmpty(Model.Return.Notes))
+                            {
+                                <div class="mb-3">
+                                    <label class="form-label text-muted">Return Notes</label>
+                                    <div class="card">
+                                        <div class="card-body">
+                                            <p class="mb-0">@Model.Return.Notes</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Returned Items -->
+                    @if (Model.Return.ReturnItems.Any())
+                    {
+                        <div class="mt-4">
+                            <h6>Returned Items</h6>
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Product</th>
+                                            <th>Quantity Returned</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var returnItem in Model.Return.ReturnItems)
+                                        {
+                                            <tr>
+                                                <td>@returnItem.SaleItem.Product?.Name</td>
+                                                <td>@returnItem.QuantityReturned</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,202 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 4. LOW STOCK VIEW (Products/LowStock.cshtml) -->
+@model IEnumerable<Product>
+@{
+    ViewData["Title"] = "Low Stock Products";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1><i class="bi bi-exclamation-triangle text-warning"></i> Low Stock Products</h1>
+        <p class="text-muted">Products that need reordering</p>
+    </div>
+    <div>
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Products
+        </a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-warning">
+        <h5 class="mb-0">
+            <i class="bi bi-exclamation-triangle"></i>
+            @Model.Count() Products Below Reorder Level
+        </h5>
+    </div>
+    <div class="card-body">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Current Stock</th>
+                            <th>Reorder Level</th>
+                            <th>Safety Stock</th>
+                            <th>Deficit</th>
+                            <th>Category</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var product in Model)
+                        {
+                            var totalStock = product.Stocks?.Sum(s => s.Quantity) ?? 0;
+                            var deficit = product.ReorderLevel - totalStock;
+                            var isCritical = totalStock <= product.SafetyStock;
+
+                            <tr class="@(isCritical ? "table-danger" : "table-warning")">
+                                <td>
+                                    <div>
+                                        <strong>@product.Name</strong><br>
+                                        <small class="text-muted">@product.SKU</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="fw-bold">@totalStock</span>
+                                </td>
+                                <td>@product.ReorderLevel</td>
+                                <td>@product.SafetyStock</td>
+                                <td>
+                                    <span class="badge bg-@(deficit > 0 ? "danger" : "success")">
+                                        @(deficit > 0 ? $"-{deficit}" : "OK")
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary">@product.Category</span>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <a asp-action="Details" asp-route-id="@product.Id"
+                                           class="btn btn-outline-primary">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        <a asp-action="AddBatch" asp-route-id="@product.Id"
+                                           class="btn btn-outline-success">
+                                            <i class="bi bi-plus-circle"></i> Add Stock
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Generate Purchase Order Button -->
+            <div class="mt-4 text-center">
+                <button class="btn btn-primary btn-lg" onclick="generatePurchaseOrder()">
+                    <i class="bi bi-file-text"></i> Generate Purchase Order
+                </button>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5">
+                <div class="text-success">
+                    <i class="bi bi-check-circle" style="font-size: 4rem;"></i>
+                    <h4 class="mt-3">All Products are Well Stocked!</h4>
+                    <p class="text-muted">No products are below their reorder levels.</p>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Summary Card -->
+<div class="row mt-4">
+    <div class="col-md-4">
+        <div class="card text-white bg-danger">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Critical Stock</h5>
+                        <h2 class="mb-0">@Model.Count(p => (p.Stocks?.Sum(s => s.Quantity) ?? 0) <= p.SafetyStock)</h2>
+                    </div>
+                    <i class="bi bi-exclamation-triangle-fill" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Low Stock</h5>
+                        <h2 class="mb-0">
+                            @Model.Count(p => {
+                            var stock = p.Stocks?.Sum(s => s.Quantity) ?? 0;
+                            return stock > p.SafetyStock && stock <= p.ReorderLevel;
+                                                        })
+                        </h2>
+                    </div>
+                    <i class="bi bi-exclamation-triangle" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card text-white bg-info">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Total Units Needed</h5>
+                        <h2 class="mb-0">
+                            @{
+                                var totalDeficit = Model.Sum(p =>
+                                {
+                                    var stock = p.Stocks?.Sum(s => s.Quantity) ?? 0;
+                                    var deficit = p.ReorderLevel * 2 - stock;
+                                    return deficit > 0 ? deficit : 0;
+                                });
+                            }
+                            @totalDeficit
+                        </h2>
+                    </div>
+                    <i class="bi bi-box-arrow-in-down" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function generatePurchaseOrder() {
+            const lowStockProducts = @Html.Raw(Json.Serialize(Model));
+            let poContent = "Purchase Order - PharmaSuital\n";
+            poContent += "Generated: " + new Date().toLocaleDateString() + "\n\n";
+            poContent += "=================================================================\n";
+            poContent += "PRODUCT                     | CURRENT | REORDER | NEEDED\n";
+            poContent += "=================================================================\n";
+
+            lowStockProducts.forEach(product => {
+                const currentStock = product.stocks ?
+                    product.stocks.reduce((sum, s) => sum + s.quantity, 0) : 0;
+                const needed = Math.max(0, product.reorderLevel * 2 - currentStock);
+
+                poContent += product.name.padEnd(25) + " | " +
+                           currentStock.toString().padStart(7) + " | " +
+                           product.reorderLevel.toString().padStart(7) + " | " +
+                           needed.toString().padStart(7) + "\n";
+            });
+
+            // Download as text file
+            const blob = new Blob([poContent], { type: 'text/plain' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'PurchaseOrder_' + new Date().toISOString().split('T')[0] + '.txt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+
+            alert('Purchase order generated successfully!');
+        }
+    </script>
+}

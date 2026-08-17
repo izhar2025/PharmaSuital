@@ -1,0 +1,32 @@
+﻿@{
+    ViewData["Title"] = "Access Denied";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card text-center">
+            <div class="card-body py-5">
+                <div class="text-danger mb-4">
+                    <i class="bi bi-shield-lock" style="font-size: 5rem;"></i>
+                </div>
+
+                <h1 class="text-danger">Access Denied</h1>
+                <p class="lead">You don't have permission to access this resource.</p>
+
+                <div class="alert alert-warning mt-4">
+                    <h5><i class="bi bi-exclamation-triangle"></i> Required Permissions</h5>
+                    <p class="mb-0">Please contact your system administrator if you believe you should have access to this page.</p>
+                </div>
+
+                <div class="mt-4">
+                    <a asp-controller="Dashboard" asp-action="Index" class="btn btn-primary">
+                        <i class="bi bi-house"></i> Go to Dashboard
+                    </a>
+                    <a asp-controller="Account" asp-action="Logout" class="btn btn-outline-danger">
+                        <i class="bi bi-box-arrow-right"></i> Switch Account
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

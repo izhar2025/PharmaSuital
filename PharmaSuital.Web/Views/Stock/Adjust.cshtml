@@ -1,0 +1,380 @@
+﻿@using PharmaSuital.Models.Entities
+@{
+    ViewData["Title"] = "Adjust Stock";
+    var products = ViewBag.Products as IEnumerable<Product>;
+    var locations = ViewBag.Locations as IEnumerable<Location>;
+}
+
+<div class="row">
+    <div class="col-md-8 offset-md-2">
+        <div class="card">
+            <div class="card-header bg-warning">
+                <h4><i class="bi bi-plus-slash-minus"></i> Adjust Stock</h4>
+            </div>
+            <div class="card-body">
+                <form asp-action="Adjust" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="alert alert-info mb-4">
+                        <i class="bi bi-info-circle"></i>
+                        Use this form to manually adjust stock quantities for inventory corrections,
+                        returns, damages, or other adjustments.
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Product *</label>
+                                <select name="productId" id="productSelect" class="form-select" required
+                                        onchange="updateProductInfo()">
+                                    <option value="">Select Product</option>
+                                    @foreach (var product in products)
+                                    {
+                                        <option value="@product.Id" data-sku="@product.SKU"
+                                                data-price="@product.SellingPrice">
+                                            @product.Name (@product.SKU)
+                                        </option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Location *</label>
+                                <select name="locationId" id="locationSelect" class="form-select" required
+                                        onchange="updateCurrentStock()">
+                                    <option value="">Select Location</option>
+                                    @foreach (var location in locations)
+                                    {
+                                        <option value="@location.Id">@location.Name (@location.Type)</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Adjustment Type *</label>
+                                <select name="adjustmentType" id="adjustmentType" class="form-select" required
+                                        onchange="updateAdjustmentUI()">
+                                    <option value="add">Add Stock</option>
+                                    <option value="remove">Remove Stock</option>
+                                    <option value="set">Set Exact Quantity</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label" id="quantityLabel">Quantity *</label>
+                                <input type="number" name="quantity" id="quantity" class="form-control"
+                                       min="1" value="1" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Current Stock</label>
+                                <div class="input-group">
+                                    <input type="number" id="currentStock" class="form-control" readonly>
+                                    <span class="input-group-text">units</span>
+                                </div>
+                                <small class="form-text text-muted" id="stockStatus"></small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">New Quantity</label>
+                                <div class="input-group">
+                                    <input type="number" id="newQuantity" class="form-control" readonly>
+                                    <span class="input-group-text">units</span>
+                                </div>
+                                <small class="form-text" id="newStockStatus"></small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="mb-3">
+                                <label class="form-label">Reason for Adjustment *</label>
+                                <select name="reason" id="reasonSelect" class="form-select" required
+                                        onchange="toggleCustomReason()">
+                                    <option value="">Select Reason</option>
+                                    <option value="inventory_correction">Inventory Correction</option>
+                                    <option value="damaged_goods">Damaged Goods</option>
+                                    <option value="return_from_customer">Return from Customer</option>
+                                    <option value="expired_goods">Expired Goods</option>
+                                    <option value="theft_loss">Theft/Loss</option>
+                                    <option value="internal_use">Internal Use</option>
+                                    <option value="other">Other (Specify Below)</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3" id="customReasonDiv" style="display: none;">
+                                <label class="form-label">Custom Reason *</label>
+                                <textarea name="customReason" id="customReason" class="form-control"
+                                          rows="2" placeholder="Please specify the reason..."></textarea>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Notes</label>
+                                <textarea name="notes" class="form-control" rows="3"
+                                          placeholder="Additional notes or details about this adjustment..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Adjustment Preview -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h6><i class="bi bi-eye"></i> Adjustment Preview</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <table class="table table-sm">
+                                        <tr>
+                                            <th>Product:</th>
+                                            <td id="previewProduct">-</td>
+                                        </tr>
+                                        <tr>
+                                            <th>SKU:</th>
+                                            <td id="previewSKU">-</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Location:</th>
+                                            <td id="previewLocation">-</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                                <div class="col-md-6">
+                                    <table class="table table-sm">
+                                        <tr>
+                                            <th>Current Stock:</th>
+                                            <td><span id="previewCurrent">0</span> units</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Adjustment:</th>
+                                            <td><span id="previewAdjustment">0</span> units</td>
+                                        </tr>
+                                        <tr>
+                                            <th>New Stock:</th>
+                                            <td><span id="previewNew">0</span> units</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div class="alert" id="previewAlert">
+                                <i class="bi bi-info-circle"></i>
+                                <span id="previewMessage">Fill in the form to see preview</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="d-flex justify-content-between">
+                                <a asp-action="Index" class="btn btn-outline-secondary">
+                                    <i class="bi bi-arrow-left"></i> Back to Stock
+                                </a>
+                                <button type="submit" class="btn btn-warning">
+                                    <i class="bi bi-check-circle"></i> Apply Adjustment
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let stockData = {}; // This would be populated via API call
+
+        function updateProductInfo() {
+            const productId = $('#productSelect').val();
+            const productOption = $('#productSelect option:selected');
+
+            $('#previewProduct').text(productOption.text() || '-');
+            $('#previewSKU').text(productOption.data('sku') || '-');
+
+            if (productId && $('#locationSelect').val()) {
+                updateCurrentStock();
+            }
+
+            updatePreview();
+        }
+
+        function updateCurrentStock() {
+            const productId = $('#productSelect').val();
+            const locationId = $('#locationSelect').val();
+
+            $('#previewLocation').text($('#locationSelect option:selected').text() || '-');
+
+            if (productId && locationId) {
+                // In real app, make API call to get current stock
+                // For demo, use random data
+                const currentStock = Math.floor(Math.random() * 100);
+                $('#currentStock').val(currentStock);
+
+                // Update status
+                const status = getStockStatus(currentStock);
+                $('#stockStatus').html(status.html).removeClass().addClass('form-text ' + status.class);
+
+                updateNewQuantity();
+            } else {
+                $('#currentStock').val('');
+                $('#stockStatus').text('');
+            }
+
+            updatePreview();
+        }
+
+        function updateAdjustmentUI() {
+            const type = $('#adjustmentType').val();
+            const labels = {
+                'add': 'Quantity to Add',
+                'remove': 'Quantity to Remove',
+                'set': 'Set Quantity to'
+            };
+            $('#quantityLabel').text(labels[type]);
+            updateNewQuantity();
+        }
+
+        function updateNewQuantity() {
+            const current = parseInt($('#currentStock').val()) || 0;
+            const adjustment = parseInt($('#quantity').val()) || 0;
+            const type = $('#adjustmentType').val();
+
+            let newQuantity = current;
+            let adjustmentText = '';
+
+            switch(type) {
+                case 'add':
+                    newQuantity = current + adjustment;
+                    adjustmentText = `+${adjustment}`;
+                    break;
+                case 'remove':
+                    newQuantity = Math.max(0, current - adjustment);
+                    adjustmentText = `-${adjustment}`;
+                    break;
+                case 'set':
+                    newQuantity = adjustment;
+                    adjustmentText = `Set to ${adjustment}`;
+                    break;
+            }
+
+            $('#newQuantity').val(newQuantity);
+            $('#previewAdjustment').text(adjustmentText);
+            $('#previewCurrent').text(current);
+            $('#previewNew').text(newQuantity);
+
+            // Update new stock status
+            const newStatus = getStockStatus(newQuantity);
+            $('#newStockStatus').html(newStatus.html).removeClass().addClass('form-text ' + newStatus.class);
+
+            updatePreview();
+        }
+
+        function getStockStatus(quantity) {
+            if (quantity === 0) {
+                return {
+                    html: '<i class="bi bi-exclamation-triangle"></i> <span class="text-danger">Out of Stock</span>',
+                    class: 'text-danger'
+                };
+            } else if (quantity <= 10) {
+                return {
+                    html: '<i class="bi bi-exclamation-triangle"></i> <span class="text-danger">Critical Stock</span>',
+                    class: 'text-danger'
+                };
+            } else if (quantity <= 50) {
+                return {
+                    html: '<i class="bi bi-exclamation-triangle"></i> <span class="text-warning">Low Stock</span>',
+                    class: 'text-warning'
+                };
+            } else {
+                return {
+                    html: '<i class="bi bi-check-circle"></i> <span class="text-success">Good Stock</span>',
+                    class: 'text-success'
+                };
+            }
+        }
+
+        function toggleCustomReason() {
+            const reason = $('#reasonSelect').val();
+            if (reason === 'other') {
+                $('#customReasonDiv').show();
+                $('#customReason').attr('required', true);
+            } else {
+                $('#customReasonDiv').hide();
+                $('#customReason').removeAttr('required');
+            }
+        }
+
+        function updatePreview() {
+            const product = $('#previewProduct').text();
+            const location = $('#previewLocation').text();
+            const current = parseInt($('#previewCurrent').text()) || 0;
+            const adjustment = $('#previewAdjustment').text();
+            const newQty = parseInt($('#previewNew').text()) || 0;
+
+            const previewAlert = $('#previewAlert');
+            const previewMessage = $('#previewMessage');
+
+            if (!product || !location) {
+                previewAlert.removeClass().addClass('alert alert-info');
+                previewMessage.text('Fill in the form to see preview');
+                return;
+            }
+
+            // Determine alert type based on adjustment
+            if (adjustment.startsWith('-') && newQty === 0) {
+                previewAlert.removeClass().addClass('alert alert-danger');
+                previewMessage.html(`
+                    <strong>Warning:</strong> This adjustment will result in <strong>OUT OF STOCK</strong> condition.
+                    Consider placing a purchase order for this product.
+                `);
+            } else if (adjustment.startsWith('-') && newQty <= 10) {
+                previewAlert.removeClass().addClass('alert alert-warning');
+                previewMessage.html(`
+                    <strong>Note:</strong> After adjustment, stock will be <strong>CRITICALLY LOW</strong> (${newQty} units).
+                `);
+            } else if (adjustment.startsWith('+')) {
+                previewAlert.removeClass().addClass('alert alert-success');
+                previewMessage.html(`
+                    <strong>Stock Replenishment:</strong> Adding ${adjustment.replace('+', '')} units to inventory.
+                `);
+            } else {
+                previewAlert.removeClass().addClass('alert alert-info');
+                previewMessage.text('Ready to apply adjustment');
+            }
+        }
+
+        // Event listeners
+        $('#productSelect, #locationSelect').on('change', updatePreview);
+        $('#adjustmentType, #quantity').on('change input', updateNewQuantity);
+        $('#reasonSelect').on('change', toggleCustomReason);
+
+        // Form validation
+        $('form').on('submit', function(e) {
+            const reason = $('#reasonSelect').val();
+            if (reason === 'other' && !$('#customReason').val().trim()) {
+                e.preventDefault();
+                alert('Please specify the custom reason for adjustment.');
+                return false;
+            }
+
+            if (!confirm('Are you sure you want to apply this stock adjustment?')) {
+                e.preventDefault();
+                return false;
+            }
+
+            return true;
+        });
+
+        // Initialize
+        $(document).ready(function() {
+            updateAdjustmentUI();
+            updatePreview();
+        });
+    </script>
+}

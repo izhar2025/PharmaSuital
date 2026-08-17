@@ -1,0 +1,159 @@
+﻿using Microsoft.EntityFrameworkCore;
+using PharmaSuital.Data;
+using PharmaSuital.Models.Entities;
+using PharmaSuital.Web.Services.Interfaces;
+
+namespace PharmaSuital.Web.Services.Implementations
+{
+    // ========================================================================
+    // TRANSFER SERVICE IMPLEMENTATION
+    // ========================================================================
+    public class TransferService : ITransferService
+    {
+        private readonly ApplicationDbContext _context;
+        private readonly IStockService _stockService;
+
+        public TransferService(ApplicationDbContext context, IStockService stockService)
+        {
+            _context = context;
+            _stockService = stockService;
+        }
+
+        public async Task<IEnumerable<StockTransfer>> GetAllTransfersAsync()
+        {
+            return await _context.StockTransfers
+                .Include(t => t.Product)
+                .Include(t => t.FromLocation)
+                .Include(t => t.ToLocation)
+                .Include(t => t.InitiatedBy)
+                .Include(t => t.ApprovedBy)
+                .OrderByDescending(t => t.InitiatedAt)
+                .ToListAsync();
+        }
+
+        public async Task<StockTransfer> GetTransferByIdAsync(int id)
+        {
+            return await _context.StockTransfers
+                .Include(t => t.Product)
+                .Include(t => t.FromLocation)
+                .Include(t => t.ToLocation)
+                .Include(t => t.InitiatedBy)
+                .Include(t => t.ApprovedBy)
+                .FirstOrDefaultAsync(t => t.Id == id);
+        }
+
+        public async Task<IEnumerable<StockTransfer>> GetPendingTransfersAsync()
+        {
+            return await _context.StockTransfers
+                .Include(t => t.Product)
+                .Include(t => t.FromLocation)
+                .Include(t => t.ToLocation)
+                .Include(t => t.InitiatedBy)
+                .Where(t => t.Status == "Pending")
+                .OrderBy(t => t.InitiatedAt)
+                .ToListAsync();
+        }
+
+        public async Task<bool> CreateTransferAsync(StockTransfer transfer)
+        {
+            try
+            {
+                // Validate stock availability
+                var stock = await _stockService.GetStockAsync(transfer.ProductId, transfer.FromLocationId);
+                if (stock == null || stock.Quantity < transfer.Quantity)
+                    return false;
+
+                transfer.InitiatedAt = DateTime.UtcNow;
+                transfer.Status = "Pending";
+                _context.StockTransfers.Add(transfer);
+                await _context.SaveChangesAsync();
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public async Task<bool> ApproveTransferAsync(int transferId, string userId)
+        {
+            try
+            {
+                var transfer = await GetTransferByIdAsync(transferId);
+                if (transfer == null || transfer.Status != "Pending")
+                    return false;
+
+                transfer.Status = "Approved";
+                transfer.ApprovedByUserId = userId;
+                transfer.ApprovedAt = DateTime.UtcNow;
+
+                await _context.SaveChangesAsync();
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public async Task<bool> RejectTransferAsync(int transferId, string userId, string reason)
+        {
+            try
+            {
+                var transfer = await GetTransferByIdAsync(transferId);
+                if (transfer == null || transfer.Status != "Pending")
+                    return false;
+
+                transfer.Status = "Rejected";
+                transfer.ApprovedByUserId = userId;
+                transfer.ApprovedAt = DateTime.UtcNow;
+                transfer.Notes = reason;
+
+                await _context.SaveChangesAsync();
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public async Task<bool> CompleteTransferAsync(int transferId)
+        {
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                var transfer = await GetTransferByIdAsync(transferId);
+                if (transfer == null || transfer.Status != "Approved")
+                    return false;
+
+                // Deduct from source location
+                var deducted = await _stockService.DeductStockAsync(
+                    transfer.ProductId,
+                    transfer.FromLocationId,
+                    transfer.Quantity);
+
+                if (!deducted) return false;
+
+                // Add to destination location
+                await _stockService.AdjustStockAsync(
+                    transfer.ProductId,
+                    transfer.ToLocationId,
+                    transfer.Quantity,
+                    $"Transfer from {transfer.FromLocation.Name}");
+
+                transfer.Status = "Completed";
+                transfer.CompletedAt = DateTime.UtcNow;
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return true;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                return false;
+            }
+        }
+    }
+}

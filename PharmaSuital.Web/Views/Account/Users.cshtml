@@ -1,0 +1,170 @@
+﻿@using PharmaSuital.Models.Entities
+@model IEnumerable<ApplicationUser>
+@{
+    ViewData["Title"] = "User Management";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1><i class="bi bi-people"></i> User Management</h1>
+        <p class="text-muted">Manage system users and their roles</p>
+    </div>
+    <div>
+        <a asp-action="Register" class="btn btn-primary">
+            <i class="bi bi-person-plus"></i> Add New User
+        </a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Contact</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Last Login</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in Model)
+                    {
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="avatar bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3"
+                                         style="width: 40px; height: 40px;">
+                                        @user.FirstName[0]@user.LastName[0]
+                                    </div>
+                                    <div>
+                                        <strong>@user.FirstName @user.LastName</strong><br>
+                                        <small class="text-muted">@user.UserName</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <small>
+                                    <i class="bi bi-envelope"></i> @user.Email<br>
+                                    <i class="bi bi-phone"></i> @user.PhoneNumber
+                                </small>
+                            </td>
+                            <td>
+                                <span class="badge bg-info">@user.Role</span>
+                            </td>
+                            <td>
+                                @if (user.IsActive)
+                                {
+                                    <span class="badge bg-success">
+                                        <i class="bi bi-check-circle"></i> Active
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">
+                                        <i class="bi bi-x-circle"></i> Inactive
+                                    </span>
+                                }
+                            </td>
+                            <td>
+                                @if (user.LastLoginAt.HasValue)
+                                {
+                                    <small class="text-muted">
+                                        @user.LastLoginAt.Value.ToString("MMM dd, yyyy")<br>
+                                        @user.LastLoginAt.Value.ToString("hh:mm tt")
+                                    </small>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Never</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a asp-action="EditUser" asp-route-id="@user.Id" class="btn btn-outline-primary">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-outline-@(user.IsActive ? "danger" : "success")"
+                                            onclick="toggleUserStatus('@user.Id', @user.IsActive.ToString().ToLower())">
+                                        @if (user.IsActive)
+                                        {
+                                            <i class="bi bi-person-x"></i>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-person-check"></i>
+                                        }
+                                    </button>
+                                    @if (User.Identity.Name != user.UserName)
+                                    {
+                                        <button type="button" class="btn btn-outline-danger"
+                                                onclick="deleteUser('@user.Id', '@user.FirstName @user.LastName')">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-5">
+                                <div class="text-muted">
+                                    <i class="bi bi-people" style="font-size: 3rem;"></i>
+                                    <h5 class="mt-3">No users found</h5>
+                                    <p>Add your first user to get started</p>
+                                    <a asp-action="Register" class="btn btn-primary">
+                                        <i class="bi bi-person-plus"></i> Add User
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function toggleUserStatus(userId, isActive) {
+            if (confirm(`Are you sure you want to ${isActive ? 'deactivate' : 'activate'} this user?`)) {
+                fetch(`/Account/ToggleStatus/${userId}`, {
+                    method: 'POST',
+                    headers: {
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                    }
+                }).then(response => {
+                    if (response.ok) {
+                        location.reload();
+                    } else {
+                        alert('Failed to update user status');
+                    }
+                });
+            }
+        }
+
+        function deleteUser(userId, userName) {
+            if (confirm(`Are you sure you want to delete user "${userName}"? This action cannot be undone.`)) {
+                fetch(`/Account/Delete/${userId}`, {
+                    method: 'POST',
+                    headers: {
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                    }
+                }).then(response => {
+                    if (response.ok) {
+                        location.reload();
+                    } else {
+                        alert('Failed to delete user');
+                    }
+                });
+            }
+        }
+    </script>
+}

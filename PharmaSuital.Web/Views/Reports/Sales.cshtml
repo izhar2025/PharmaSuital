@@ -1,0 +1,472 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 2. SALES REPORTS VIEW (Reports/Sales.cshtml) -->
+@model IEnumerable<Sale>
+@{
+    ViewData["Title"] = "Sales Reports";
+    var startDate = ViewBag.StartDate as string;
+    var endDate = ViewBag.EndDate as string;
+    var totalAmount = ViewBag.TotalAmount as decimal?;
+    var totalTransactions = ViewBag.TotalTransactions as int?;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1><i class="bi bi-cash-stack"></i> Sales Reports</h1>
+        <p class="text-muted">Analyze sales performance and revenue</p>
+    </div>
+    <div>
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> All Reports
+        </a>
+    </div>
+</div>
+
+<!-- Date Filter Card -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">From Date</label>
+                <input type="date" name="startDate" class="form-control"
+                       value="@(startDate ?? DateTime.UtcNow.AddMonths(-1).ToString("yyyy-MM-dd"))">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">To Date</label>
+                <input type="date" name="endDate" class="form-control"
+                       value="@(endDate ?? DateTime.UtcNow.ToString("yyyy-MM-dd"))">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Location</label>
+                <select name="locationId" class="form-select">
+                    <option value="">All Locations</option>
+                    <!-- Would be populated from ViewBag -->
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Category</label>
+                <select name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    <option value="Tablet">Tablet</option>
+                    <option value="Syrup">Syrup</option>
+                    <option value="Injectable">Injectable</option>
+                    <option value="Capsule">Capsule</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-filter"></i> Apply Filter
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Sales Summary -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Total Revenue</h5>
+                        <h2 class="mb-0">@(totalAmount?.ToString("C") ?? "$0.00")</h2>
+                    </div>
+                    <i class="bi bi-cash-coin" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Transactions</h5>
+                        <h2 class="mb-0">@(totalTransactions ?? 0)</h2>
+                    </div>
+                    <i class="bi bi-receipt" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-info">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Avg. Sale Value</h5>
+                        <h2 class="mb-0">
+                            @{
+                                var avgSale = totalAmount > 0 && totalTransactions > 0 ?
+                                (totalAmount / totalTransactions).Value.ToString("C") : "$0.00";
+                            }
+                            @avgSale
+                        </h2>
+                    </div>
+                    <i class="bi bi-graph-up" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Returns</h5>
+                        <h2 class="mb-0">@(Model?.Count(s => s.IsReturned) ?? 0)</h2>
+                    </div>
+                    <i class="bi bi-arrow-counterclockwise" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Sales Chart -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="bi bi-bar-chart"></i> Sales Trend</h5>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-primary active" onclick="changeChartType('daily')">Daily</button>
+                    <button class="btn btn-outline-primary" onclick="changeChartType('weekly')">Weekly</button>
+                    <button class="btn btn-outline-primary" onclick="changeChartType('monthly')">Monthly</button>
+                </div>
+            </div>
+            <div class="card-body">
+                <canvas id="salesChart" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Products -->
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5><i class="bi bi-trophy"></i> Top Selling Products</h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush" id="topProducts">
+                    <!-- Would be populated via JavaScript -->
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sales Data Table -->
+<div class="card mt-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5><i class="bi bi-table"></i> Sales Data</h5>
+        <div>
+            <button class="btn btn-sm btn-outline-primary" onclick="exportToExcel()">
+                <i class="bi bi-file-earmark-excel"></i> Excel
+            </button>
+            <a href="@Url.Action("DownloadSalesReport", new { startDate = startDate, endDate = endDate })"
+               class="btn btn-sm btn-outline-danger">
+                <i class="bi bi-file-earmark-pdf"></i> PDF
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Invoice #</th>
+                        <th>Date & Time</th>
+                        <th>Client</th>
+                        <th>Location</th>
+                        <th>Items</th>
+                        <th>Subtotal</th>
+                        <th>Tax</th>
+                        <th>Discount</th>
+                        <th>Total</th>
+                        <th>Payment</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model != null && Model.Any())
+                    {
+                        @foreach (var sale in Model.OrderByDescending(s => s.SaleDate))
+                        {
+                            <tr>
+                                <td>
+                                    <a asp-controller="Sales" asp-action="Details" asp-route-id="@sale.Id"
+                                       class="text-decoration-none">
+                                        <strong>@sale.InvoiceNumber</strong>
+                                    </a>
+                                </td>
+                                <td>
+                                    <small>@sale.SaleDate.ToString("MMM dd, yyyy")</small><br>
+                                    <small class="text-muted">@sale.SaleDate.ToString("hh:mm tt")</small>
+                                </td>
+                                <td>
+                                    @if (sale.Client != null)
+                                    {
+                                        <div>@sale.Client.FirstName @sale.Client.LastName</div>
+                                        <small class="text-muted">@sale.Client.Phone</small>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">Walk-in</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge bg-@(sale.Location?.Type == "Warehouse" ? "info" : "primary")">
+                                        @sale.Location?.Name
+                                    </span>
+                                </td>
+                                <td>
+                                    <small>@sale.SaleItems?.Count() items</small>
+                                </td>
+                                <td>@sale.SubTotal.ToString("C")</td>
+                                <td>@sale.TaxAmount.ToString("C")</td>
+                                <td class="@(sale.DiscountAmount > 0 ? "text-success" : "")">
+                                    @sale.DiscountAmount.ToString("C")
+                                </td>
+                                <td>
+                                    <strong class="@(sale.IsReturned ? "text-danger" : "text-success")">
+                                        @sale.TotalAmount.ToString("C")
+                                    </strong>
+                                </td>
+                                <td>
+                                    <span class="badge bg-@(sale.PaymentMethod == "Cash" ? "success" :
+                                                                                             sale.PaymentMethod == "Card" ? "info" : "warning")">
+                                @sale.PaymentMethod
+                            </span>
+                        </td>
+                        <td>
+                            @if (sale.IsReturned)
+                                    {
+                                        <span class="badge bg-danger">Returned</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">Completed</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="11" class="text-center py-5">
+                                <div class="text-muted">
+                                    <i class="bi bi-receipt-cutoff" style="font-size: 3rem;"></i>
+                                    <h5 class="mt-3">No sales data found</h5>
+                                    <p>Try adjusting your date range or filters</p>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Sales Analysis -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-pie-chart"></i> Sales by Payment Method</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="paymentChart" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-shop"></i> Sales by Location</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="locationSalesChart" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        let salesChartInstance;
+        let paymentChartInstance;
+        let locationChartInstance;
+
+        // Initialize charts
+        $(document).ready(function() {
+            loadTopProducts();
+            initializeCharts();
+        });
+
+        function loadTopProducts() {
+            // Mock data - in real app, this would be an API call
+            const topProducts = [
+                { name: 'Paracetamol 500mg', sales: 450, revenue: 2250 },
+                { name: 'Amoxicillin Capsules', sales: 320, revenue: 1920 },
+                { name: 'Vitamin C Tablets', sales: 280, revenue: 1400 },
+                { name: 'Cough Syrup', sales: 240, revenue: 1200 },
+                { name: 'Ibuprofen Tablets', sales: 210, revenue: 1050 }
+            ];
+
+            $('#topProducts').empty();
+            topProducts.forEach((product, index) => {
+                const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : (index + 1) + '.';
+                $('#topProducts').append(`
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>${medal} ${product.name}</strong><br>
+                                <small class="text-muted">${product.sales} units sold</small>
+                            </div>
+                            <div class="text-end">
+                                <strong class="text-success">$${product.revenue}</strong><br>
+                                <small class="text-muted">$${(product.revenue / product.sales).toFixed(2)}/unit</small>
+                            </div>
+                        </div>
+                    </div>
+                `);
+            });
+        }
+
+        function initializeCharts() {
+            // Sales Chart
+            const salesCtx = document.getElementById('salesChart').getContext('2d');
+            salesChartInstance = new Chart(salesCtx, {
+                type: 'line',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul'],
+                    datasets: [{
+                        label: 'Sales Revenue',
+                        data: [12000, 19000, 15000, 25000, 22000, 30000, 28000],
+                        borderColor: '#0d6efd',
+                        backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }, {
+                        label: 'Transactions',
+                        data: [450, 520, 480, 600, 550, 700, 650],
+                        borderColor: '#198754',
+                        backgroundColor: 'rgba(25, 135, 84, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '$' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Payment Method Chart
+            const paymentCtx = document.getElementById('paymentChart').getContext('2d');
+            paymentChartInstance = new Chart(paymentCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Cash', 'Card', 'Insurance', 'Digital'],
+                    datasets: [{
+                        data: [45, 35, 15, 5],
+                        backgroundColor: [
+                            '#198754', // Green for Cash
+                            '#0d6efd', // Blue for Card
+                            '#ffc107', // Yellow for Insurance
+                            '#6c757d'  // Gray for Digital
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+
+            // Location Sales Chart
+            const locationCtx = document.getElementById('locationSalesChart').getContext('2d');
+            locationChartInstance = new Chart(locationCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Main Store', 'Warehouse', 'Branch 1', 'Branch 2'],
+                    datasets: [{
+                        label: 'Sales Revenue',
+                        data: [45000, 12000, 28000, 18000],
+                        backgroundColor: '#0d6efd'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '$' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function changeChartType(type) {
+            // Update chart based on type
+            $('.btn-group .btn').removeClass('active');
+            $(event.target).addClass('active');
+
+            // In real app, this would update chart data via API
+            alert(`Switching to ${type} view...`);
+        }
+
+        function exportToExcel() {
+            // Generate Excel file
+            alert('Exporting sales data to Excel...');
+            // Implementation would use SheetJS or similar library
+        }
+
+        // Print report
+        function printReport() {
+            window.print();
+        }
+    </script>
+}

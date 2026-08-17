@@ -1,0 +1,594 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- LOCATION CREATE VIEW (Locations/Create.cshtml) - UPDATED -->
+@model Location
+@{
+    ViewData["Title"] = "Add New Location";
+}
+
+<div class="row">
+    <div class="col-md-8 offset-md-2">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4><i class="bi bi-plus-circle"></i> Add New Location</h4>
+            </div>
+            <div class="card-body">
+                <form asp-action="Create" method="post" id="locationForm">
+                    @Html.AntiForgeryToken()
+
+                    <div class="row">
+                        <!-- Basic Information -->
+                        <div class="col-md-6">
+                            <h5 class="mb-3"><i class="bi bi-info-circle"></i> Basic Information</h5>
+
+                            <div class="mb-3">
+                                <label asp-for="Name" class="form-label">Location Name *</label>
+                                <input asp-for="Name" class="form-control"
+                                       placeholder="e.g., Main Store, Central Warehouse" required>
+                                <span asp-validation-for="Name" class="text-danger"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Type" class="form-label">Location Type *</label>
+                                <select asp-for="Type" class="form-select" required
+                                        onchange="toggleCapacityField()">
+                                    <option value="">Select Type</option>
+                                    <option value="Store">Store (Retail Outlet)</option>
+                                    <option value="Warehouse">Warehouse (Storage)</option>
+                                </select>
+                                <span asp-validation-for="Type" class="text-danger"></span>
+                                <small class="form-text text-muted">
+                                    Stores are for retail sales, Warehouses are for inventory storage
+                                </small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Capacity" class="form-label">Storage Capacity *</label>
+                                <div class="input-group">
+                                    <input asp-for="Capacity" id="capacityInput" class="form-control"
+                                           type="number" min="1" value="1000" required
+                                           oninput="validateCapacity()">
+                                    <select class="form-select" id="capacityUnit" style="max-width: 120px;"
+                                            onchange="updateCapacityDisplay()">
+                                        <option value="units" selected>Units</option>
+                                        <option value="pallets">Pallets</option>
+                                        <option value="boxes">Boxes</option>
+                                        <option value="cartons">Cartons</option>
+                                        <option value="sqft">Square Feet</option>
+                                        <option value="sqm">Square Meters</option>
+                                    </select>
+                                </div>
+                                <span asp-validation-for="Capacity" class="text-danger"></span>
+                                <small class="form-text text-muted" id="capacityHelp">
+                                    Maximum storage capacity of this location
+                                </small>
+                                <div class="form-text">
+                                    <span id="capacityConversion">1000 units</span>
+                                </div>
+                            </div>
+
+                            <div class="mb-3 form-check">
+                                <input asp-for="IsActive" class="form-check-input" checked>
+                                <label asp-for="IsActive" class="form-check-label">Active Location</label>
+                            </div>
+                        </div>
+
+                        <!-- Contact Information -->
+                        <div class="col-md-6">
+                            <h5 class="mb-3"><i class="bi bi-geo-alt"></i> Contact Information</h5>
+
+                            <div class="mb-3">
+                                <label asp-for="Address" class="form-label">Address</label>
+                                <textarea asp-for="Address" class="form-control" rows="3"
+                                          placeholder="Full street address"></textarea>
+                                <span asp-validation-for="Address" class="text-danger"></span>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label asp-for="City" class="form-label">City</label>
+                                        <input asp-for="City" class="form-control" placeholder="City">
+                                        <span asp-validation-for="City" class="text-danger"></span>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label asp-for="PostalCode" class="form-label">Postal Code</label>
+                                        <input asp-for="PostalCode" class="form-control" placeholder="ZIP/Postal Code">
+                                        <span asp-validation-for="PostalCode" class="text-danger"></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Phone" class="form-label">Phone Number</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                                    <input asp-for="Phone" class="form-control" placeholder="+1 (234) 567-8900">
+                                </div>
+                                <span asp-validation-for="Phone" class="text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Capacity Calculator Modal Trigger -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h6><i class="bi bi-calculator"></i> Need Help Calculating Capacity?</h6>
+                        </div>
+                        <div class="card-body">
+                            <p class="text-muted mb-3">
+                                Not sure how to calculate capacity? Use our capacity calculator for accurate estimates.
+                            </p>
+                            <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal"
+                                    data-bs-target="#capacityCalculatorModal">
+                                <i class="bi bi-calculator"></i> Open Capacity Calculator
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Location Preview -->
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <h6><i class="bi bi-eye"></i> Location Preview</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <table class="table table-sm">
+                                        <tr>
+                                            <th>Name:</th>
+                                            <td id="previewName">-</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Type:</th>
+                                            <td id="previewType">-</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Capacity:</th>
+                                            <td id="previewCapacity">-</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Status:</th>
+                                            <td id="previewStatus">-</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                                <div class="col-md-6">
+                                    <table class="table table-sm">
+                                        <tr>
+                                            <th>Address:</th>
+                                            <td id="previewAddress">-</td>
+                                        </tr>
+                                        <tr>
+                                            <th>City:</th>
+                                            <td id="previewCity">-</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Phone:</th>
+                                            <td id="previewPhone">-</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="row mt-4">
+                        <div class="col-md-12">
+                            <div class="d-flex justify-content-between">
+                                <a asp-action="Index" class="btn btn-outline-secondary">
+                                    <i class="bi bi-arrow-left"></i> Cancel
+                                </a>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-save"></i> Create Location
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Capacity Calculator Modal -->
+<div class="modal fade" id="capacityCalculatorModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-calculator"></i> Capacity Calculator</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i>
+                    This calculator helps estimate storage capacity based on your storage setup.
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Storage Type</label>
+                            <select class="form-select" id="storageType">
+                                <option value="shelves">Shelves/Racks</option>
+                                <option value="pallets">Pallets on Floor</option>
+                                <option value="boxes">Stacked Boxes</option>
+                                <option value="refrigerated">Refrigerated Storage</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Area Length (feet)</label>
+                            <input type="number" id="areaLength" class="form-control" value="10" min="1">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Area Width (feet)</label>
+                            <input type="number" id="areaWidth" class="form-control" value="10" min="1">
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Storage Height (feet)</label>
+                            <input type="number" id="storageHeight" class="form-control" value="8" min="1">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Average Product Size</label>
+                            <select class="form-select" id="productSize">
+                                <option value="small">Small (e.g., medicine boxes)</option>
+                                <option value="medium" selected>Medium (e.g., cartons)</option>
+                                <option value="large">Large (e.g., medical equipment)</option>
+                                <option value="bulk">Bulk (e.g., pallets)</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Utilization Factor</label>
+                            <select class="form-select" id="utilizationFactor">
+                                <option value="0.6">60% (Tightly packed)</option>
+                                <option value="0.5" selected>50% (Normal packing)</option>
+                                <option value="0.4">40% (Easy access needed)</option>
+                                <option value="0.3">30% (High-movement area)</option>
+                            </select>
+                            <small class="form-text text-muted">How much of the space is actually usable for storage</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="mb-0">Calculation Results</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Total Area</label>
+                                    <div class="input-group">
+                                        <input type="text" id="totalArea" class="form-control" readonly>
+                                        <span class="input-group-text">sq ft</span>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Total Volume</label>
+                                    <div class="input-group">
+                                        <input type="text" id="totalVolume" class="form-control" readonly>
+                                        <span class="input-group-text">cu ft</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Estimated Capacity</label>
+                                    <div class="input-group">
+                                        <input type="text" id="estimatedCapacity" class="form-control" readonly>
+                                        <span class="input-group-text">units</span>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Recommended Capacity</label>
+                                    <div class="input-group">
+                                        <input type="text" id="recommendedCapacity" class="form-control" readonly>
+                                        <span class="input-group-text">units</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-success">
+                            <i class="bi bi-lightbulb"></i>
+                            <strong>Tip:</strong> Based on your inputs, we recommend setting the capacity to
+                            <span id="recommendedValue" class="fw-bold">0</span> units.
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="applyRecommendedCapacity()">
+                    <i class="bi bi-check-circle"></i> Apply Recommendation
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Unit conversion factors (units per selected unit)
+        const unitConversions = {
+            'units': 1,
+            'pallets': 100,      // 1 pallet = ~100 units
+            'boxes': 20,         // 1 box = ~20 units
+            'cartons': 50,       // 1 carton = ~50 units
+            'sqft': 2,           // 1 sq ft = ~2 units
+            'sqm': 21.5          // 1 sq m = ~21.5 units
+        };
+
+        function toggleCapacityField() {
+            const type = $('#Type').val();
+            const capacityInput = $('#capacityInput');
+
+            if (type === 'Warehouse') {
+                capacityInput.val('10000');
+                $('#capacityHelp').text('Large capacity for bulk storage (typically 10,000+ units)');
+                $('#capacityUnit').val('pallets');
+            } else if (type === 'Store') {
+                capacityInput.val('1000');
+                $('#capacityHelp').text('Retail store capacity (typically 1,000-5,000 units)');
+                $('#capacityUnit').val('units');
+            }
+
+            updateCapacityDisplay();
+            updatePreview();
+        }
+
+        function validateCapacity() {
+            const capacity = parseInt($('#capacityInput').val()) || 0;
+            const unit = $('#capacityUnit').val();
+
+            // Validate based on unit
+            let minCapacity = 1;
+            let maxCapacity = 9999999;
+
+            switch(unit) {
+                case 'pallets':
+                    minCapacity = 1;
+                    maxCapacity = 1000;
+                    break;
+                case 'boxes':
+                    minCapacity = 1;
+                    maxCapacity = 5000;
+                    break;
+                case 'cartons':
+                    minCapacity = 1;
+                    maxCapacity = 2000;
+                    break;
+                case 'sqft':
+                    minCapacity = 10;
+                    maxCapacity = 50000;
+                    break;
+                case 'sqm':
+                    minCapacity = 1;
+                    maxCapacity = 5000;
+                    break;
+            }
+
+            if (capacity < minCapacity) {
+                $('#capacityInput').val(minCapacity);
+                showAlert(`Minimum capacity for ${unit} is ${minCapacity}`, 'warning');
+            } else if (capacity > maxCapacity) {
+                $('#capacityInput').val(maxCapacity);
+                showAlert(`Maximum capacity for ${unit} is ${maxCapacity}`, 'warning');
+            }
+
+            updateCapacityDisplay();
+            updatePreview();
+        }
+
+        function updateCapacityDisplay() {
+            const capacity = parseInt($('#capacityInput').val()) || 0;
+            const unit = $('#capacityUnit').val();
+            const conversionFactor = unitConversions[unit] || 1;
+
+            // Calculate equivalent in units
+            const unitsEquivalent = capacity * conversionFactor;
+
+            // Update conversion display
+            $('#capacityConversion').text(
+                `${capacity.toLocaleString()} ${unit} ≈ ${unitsEquivalent.toLocaleString()} units`
+            );
+
+            // Update preview
+            $('#previewCapacity').text(
+                `${capacity.toLocaleString()} ${unit} (≈${unitsEquivalent.toLocaleString()} units)`
+            );
+
+            // Update form field (store as units in database)
+            $('#capacityInput').data('units-equivalent', unitsEquivalent);
+        }
+
+        function updatePreview() {
+            // Basic info
+            $('#previewName').text($('#Name').val() || '-');
+
+            const type = $('#Type').val();
+            $('#previewType').text(type || '-');
+            if (type) {
+                $('#previewType').html(`<span class="badge bg-${type === 'Warehouse' ? 'info' : 'primary'}">${type}</span>`);
+            }
+
+            // Capacity is updated in updateCapacityDisplay()
+
+            const isActive = $('#IsActive').is(':checked');
+            $('#previewStatus').html(isActive ?
+                '<span class="badge bg-success">Active</span>' :
+                '<span class="badge bg-secondary">Inactive</span>');
+
+            // Contact info
+            $('#previewAddress').text($('#Address').val() || '-');
+            $('#previewCity').text($('#City').val() || '-');
+            $('#previewPhone').text($('#Phone').val() || '-');
+        }
+
+        // Capacity Calculator Functions
+        function calculateCapacity() {
+            const storageType = $('#storageType').val();
+            const length = parseFloat($('#areaLength').val()) || 0;
+            const width = parseFloat($('#areaWidth').val()) || 0;
+            const height = parseFloat($('#storageHeight').val()) || 0;
+            const productSize = $('#productSize').val();
+            const utilization = parseFloat($('#utilizationFactor').val()) || 0.5;
+
+            // Calculate area and volume
+            const area = length * width;
+            const volume = area * height;
+
+            // Product size multipliers (units per cubic foot)
+            const sizeMultipliers = {
+                'small': 100,    // Small items (medicine boxes)
+                'medium': 20,    // Medium items (cartons)
+                'large': 5,      // Large items (equipment)
+                'bulk': 0.5      // Bulk items (pallets)
+            };
+
+            // Storage type efficiency
+            const storageEfficiency = {
+                'shelves': 1.5,   // Shelves increase usable space
+                'pallets': 0.8,   // Pallets need aisle space
+                'boxes': 1.0,     // Normal stacking
+                'refrigerated': 0.6 // Refrigerated has thicker walls
+            };
+
+            const multiplier = sizeMultipliers[productSize] || 20;
+            const efficiency = storageEfficiency[storageType] || 1.0;
+
+            // Calculate estimated capacity
+            let estimated = volume * multiplier * efficiency * utilization;
+
+            // Round to nearest 10
+            estimated = Math.round(estimated / 10) * 10;
+
+            // Set recommended (add 20% buffer)
+            const recommended = Math.round(estimated * 1.2);
+
+            // Update display
+            $('#totalArea').val(area.toFixed(1));
+            $('#totalVolume').val(volume.toFixed(1));
+            $('#estimatedCapacity').val(estimated.toLocaleString());
+            $('#recommendedCapacity').val(recommended.toLocaleString());
+            $('#recommendedValue').text(recommended.toLocaleString());
+        }
+
+        function applyRecommendedCapacity() {
+            const recommended = $('#recommendedCapacity').val().replace(/,/g, '');
+            $('#capacityInput').val(recommended);
+            $('#capacityUnit').val('units');
+
+            updateCapacityDisplay();
+            updatePreview();
+
+            $('#capacityCalculatorModal').modal('hide');
+            showAlert('Recommended capacity applied successfully!', 'success');
+        }
+
+        function showAlert(message, type) {
+            const alertHtml = `
+                <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                    <i class="bi bi-${type === 'success' ? 'check-circle' : 'exclamation-triangle'}"></i>
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+
+            // Remove any existing alerts
+            $('.alert-dismissible').alert('close');
+
+            // Add new alert
+            $('#locationForm').prepend(alertHtml);
+
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                $('.alert-dismissible').alert('close');
+            }, 5000);
+        }
+
+        // Form submission handling
+        $('#locationForm').on('submit', function(e) {
+            // Convert capacity to units before submission
+            const capacity = parseInt($('#capacityInput').val()) || 0;
+            const unit = $('#capacityUnit').val();
+            const conversionFactor = unitConversions[unit] || 1;
+
+            // Convert to units
+            const unitsEquivalent = capacity * conversionFactor;
+
+            // Update the hidden capacity field
+            $('#Capacity').val(unitsEquivalent);
+
+            // Validation
+            if (unitsEquivalent < 1) {
+                e.preventDefault();
+                showAlert('Capacity must be at least 1 unit.', 'danger');
+                return false;
+            }
+
+            if (unitsEquivalent > 1000000) {
+                e.preventDefault();
+                showAlert('Capacity cannot exceed 1,000,000 units.', 'danger');
+                return false;
+            }
+
+            return true;
+        });
+
+        // Event Listeners
+        $('#capacityInput, #capacityUnit').on('input change', function() {
+            validateCapacity();
+        });
+
+        $('#Name, #Type, #IsActive, #Address, #City, #Phone').on('input change', function() {
+            updatePreview();
+        });
+
+        // Calculator event listeners
+        $('#areaLength, #areaWidth, #storageHeight, #storageType, #productSize, #utilizationFactor').on('input change', function() {
+            calculateCapacity();
+        });
+
+        // Initialize
+        $(document).ready(function() {
+            updateCapacityDisplay();
+            updatePreview();
+
+            // Initialize calculator
+            calculateCapacity();
+
+            // Focus on name field
+            $('#Name').focus();
+        });
+    </script>
+
+    <style>
+        .input-group .form-select {
+            border-top-left-radius: 0;
+            border-bottom-left-radius: 0;
+        }
+
+        .location-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+            .location-card:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            }
+    </style>
+}

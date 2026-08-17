@@ -1,0 +1,475 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 3. PRODUCT STOCK VIEW (Stock/ProductStock.cshtml) -->
+@model IEnumerable<Stock>
+@{
+    ViewData["Title"] = "Product Stock Details";
+    var product = ViewBag.Product as Product;
+    var stockLevels = ViewBag.StockLevels as Dictionary<int, int>;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1><i class="bi bi-capsule"></i> Stock Details: @product?.Name</h1>
+        <p class="text-muted">
+            SKU: <strong>@product?.SKU</strong> | 
+            Total Stock: <span class="fw-bold">@Model.Sum(s => s.Quantity) units</span>
+        </p>
+    </div>
+    <div>
+        <a asp-controller="Products" asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Products
+        </a>
+    </div>
+</div>
+
+<!-- Product Summary Card -->
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3">
+                <div class="text-center">
+                    <i class="bi bi-capsule" style="font-size: 3rem; color: #0d6efd;"></i>
+                    <h5 class="mt-2">@product?.Category</h5>
+                </div>
+            </div>
+            <div class="col-md-9">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-2">
+                            <small class="text-muted">Generic Name</small>
+                            <p class="mb-0 fw-bold">@product?.GenericName</p>
+                        </div>
+                        <div class="mb-2">
+                            <small class="text-muted">Brand</small>
+                            <p class="mb-0">@product?.Brand</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-2">
+                            <small class="text-muted">Cost Price</small>
+                            <p class="mb-0">@product?.CostPrice.ToString("C")</p>
+                        </div>
+                        <div class="mb-2">
+                            <small class="text-muted">Selling Price</small>
+                            <p class="mb-0 fw-bold text-success">@product?.SellingPrice.ToString("C")</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-2">
+                            <small class="text-muted">Reorder Level</small>
+                            <p class="mb-0">@product?.ReorderLevel units</p>
+                        </div>
+                        <div class="mb-2">
+                            <small class="text-muted">Safety Stock</small>
+                            <p class="mb-0">@product?.SafetyStock units</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Stock by Location -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-shop"></i> Stock by Location</h5>
+            </div>
+            <div class="card-body">
+                @if (Model.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Location</th>
+                                    <th>Type</th>
+                                    <th>Quantity</th>
+                                    <th>Status</th>
+                                    <th>Last Updated</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var stock in Model.OrderBy(s => s.Location.Name))
+                                {
+                                    var isLowStock = stock.Quantity <= product.ReorderLevel && stock.Quantity > 0;
+                                    var isCritical = stock.Quantity <= product.SafetyStock;
+                                    var isOutOfStock = stock.Quantity == 0;
+                                    
+                                    <tr>
+                                        <td>
+                                            <strong>@stock.Location?.Name</strong><br>
+                                            <small class="text-muted">@stock.Location?.Address</small>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-@(stock.Location?.Type == "Warehouse" ? "info" : "primary")">
+                                                @stock.Location?.Type
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <div class="progress flex-grow-1" style="height: 10px;">
+                                                    @{
+                                                        var maxLevel = product.ReorderLevel * 3;
+                                                        var percentage = stock.Quantity > 0 ? 
+                                                            Math.Min((stock.Quantity * 100) / Math.Max(maxLevel, 1), 100) : 0;
+                                                        var progressClass = isOutOfStock ? "bg-danger" : 
+                                                                          isCritical ? "bg-danger" : 
+                                                                          isLowStock ? "bg-warning" : "bg-success";
+                                                    }
+                                                    <div class="progress-bar @progressClass" 
+                                                         style="width: @percentage%" 
+                                                         title="@stock.Quantity units"></div>
+                                                </div>
+                                                <span class="ms-2 fw-bold">@stock.Quantity</span>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            @if (isOutOfStock)
+                                            {
+                                                <span class="badge bg-danger">Out of Stock</span>
+                                            }
+                                            else if (isCritical)
+                                            {
+                                                <span class="badge bg-danger">Critical</span>
+                                            }
+                                            else if (isLowStock)
+                                            {
+                                                <span class="badge bg-warning">Low Stock</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success">Good</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <small class="text-muted">
+                                                @stock.LastUpdated.ToString("MMM dd, yyyy")<br>
+                                                @stock.LastUpdated.ToString("hh:mm tt")
+                                            </small>
+                                        </td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-warning" 
+                                                        onclick="adjustLocationStock(@stock.ProductId, @stock.LocationId)">
+                                                    <i class="bi bi-pencil"></i> Adjust
+                                                </button>
+                                                <button class="btn btn-outline-success" 
+                                                        onclick="transferFromLocation(@stock.ProductId, @stock.LocationId)">
+                                                    <i class="bi bi-arrow-right"></i> Transfer
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center py-5">
+                        <div class="text-muted">
+                            <i class="bi bi-box" style="font-size: 3rem;"></i>
+                            <h5 class="mt-3">No Stock Available</h5>
+                            <p>This product is not available in any location.</p>
+                            <button class="btn btn-primary" onclick="addToAllLocations()">
+                                <i class="bi bi-plus-circle"></i> Add Stock to Locations
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    
+    <!-- Stock Analysis -->
+    <div class="col-md-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5><i class="bi bi-graph-up"></i> Stock Analysis</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="locationChart" height="200"></canvas>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-lightning-charge"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a asp-action="Adjust" asp-route-productId="@product.Id" 
+                       class="btn btn-outline-warning">
+                        <i class="bi bi-plus-slash-minus"></i> Adjust Stock
+                    </a>
+                    <a asp-controller="Transfers" asp-action="Create" 
+                       asp-route-productId="@product.Id" class="btn btn-outline-info">
+                        <i class="bi bi-arrow-left-right"></i> Transfer Stock
+                    </a>
+                    <a asp-controller="Products" asp-action="AddBatch" asp-route-id="@product.Id" 
+                       class="btn btn-outline-success">
+                        <i class="bi bi-plus-circle"></i> Add New Batch
+                    </a>
+                    <button class="btn btn-outline-primary" onclick="generateStockReport()">
+                        <i class="bi bi-file-text"></i> Stock Report
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stock Statistics -->
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body text-center">
+                <h5 class="card-title">Total Locations</h5>
+                <h2 class="mb-0">@Model.Count()</h2>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body text-center">
+                <h5 class="card-title">Total Stock</h5>
+                <h2 class="mb-0">@Model.Sum(s => s.Quantity)</h2>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body text-center">
+                <h5 class="card-title">Low Stock Locations</h5>
+                <h2 class="mb-0">
+                    @Model.Count(s => s.Quantity <= product.ReorderLevel && s.Quantity > 0)
+                </h2>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card text-white bg-danger">
+            <div class="card-body text-center">
+                <h5 class="card-title">Out of Stock</h5>
+                <h2 class="mb-0">
+                    @Model.Count(s => s.Quantity == 0)
+                </h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stock Movement History -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5><i class="bi bi-clock-history"></i> Recent Stock Movements</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Location</th>
+                        <th>Type</th>
+                        <th>Quantity</th>
+                        <th>Before</th>
+                        <th>After</th>
+                        <th>Reason</th>
+                        <th>User</th>
+                    </tr>
+                </thead>
+                <tbody id="movementHistory">
+                    <!-- Would be populated via API -->
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-3">
+                            <i class="bi bi-clock-history"></i>
+                            <p class="mt-2 mb-0">Loading movement history...</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Location Stock Chart
+        const locationData = {
+            labels: @Html.Raw(Json.Serialize(Model.Select(s => s.Location?.Name))),
+            quantities: @Html.Raw(Json.Serialize(Model.Select(s => s.Quantity)))
+        };
+        
+        const locationCtx = document.getElementById('locationChart').getContext('2d');
+        const locationChart = new Chart(locationCtx, {
+            type: 'bar',
+            data: {
+                labels: locationData.labels,
+                datasets: [{
+                    label: 'Stock Quantity',
+                    data: locationData.quantities,
+                    backgroundColor: locationData.quantities.map(q => {
+                        const reorderLevel = @product.ReorderLevel;
+                        const safetyStock = @product.SafetyStock;
+                        if (q === 0) return '#dc3545';
+                        if (q <= safetyStock) return '#dc3545';
+                        if (q <= reorderLevel) return '#ffc107';
+                        return '#28a745';
+                    })
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `Stock: ${context.raw} units`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Units'
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Load movement history
+        function loadMovementHistory() {
+            // This would make an API call to get stock movement history
+            // For demo, we'll show placeholder data
+            setTimeout(() => {
+                $('#movementHistory').html(`
+                    <tr>
+                        <td>Today, 10:30 AM</td>
+                        <td>Main Store</td>
+                        <td><span class="badge bg-success">Added</span></td>
+                        <td class="text-success">+50</td>
+                        <td>100</td>
+                        <td>150</td>
+                        <td>New shipment received</td>
+                        <td>John Doe</td>
+                    </tr>
+                    <tr>
+                        <td>Yesterday, 3:45 PM</td>
+                        <td>Warehouse</td>
+                        <td><span class="badge bg-danger">Removed</span></td>
+                        <td class="text-danger">-25</td>
+                        <td>200</td>
+                        <td>175</td>
+                        <td>Transfer to store</td>
+                        <td>Jane Smith</td>
+                    </tr>
+                    <tr>
+                        <td>Jan 15, 2024</td>
+                        <td>Branch Store</td>
+                        <td><span class="badge bg-warning">Adjusted</span></td>
+                        <td class="text-warning">-5</td>
+                        <td>45</td>
+                        <td>40</td>
+                        <td>Damaged goods</td>
+                        <td>Mike Johnson</td>
+                    </tr>
+                `);
+            }, 1000);
+        }
+        
+        function adjustLocationStock(productId, locationId) {
+            // Redirect to adjust page with pre-filled values
+            window.location.href = `/Stock/Adjust?productId=${productId}&locationId=${locationId}`;
+        }
+        
+        function transferFromLocation(productId, locationId) {
+            // Redirect to transfers page
+            window.location.href = `/Transfers/Create?productId=${productId}&fromLocationId=${locationId}`;
+        }
+        
+        function addToAllLocations() {
+            if (confirm('Add this product to all locations with initial stock?')) {
+                // This would make an API call
+                alert('Product added to all locations. Refresh to see changes.');
+            }
+        }
+
+        function generateStockReport() {
+            // Generate stock report
+            const productName = '@Html.Raw(product?.Name?.Replace("'", "\\'"))';
+            const productSKU = '@Html.Raw(product?.SKU?.Replace("'", "\\'"))';
+            const productGeneric = '@Html.Raw(product?.GenericName?.Replace("'", "\\'"))';
+
+            const stockLocations = [
+                @foreach (var stock in Model)
+                {
+                        @Html.Raw($"'• {stock.Location?.Name}: {stock.Quantity} units',")
+                }
+            ];
+
+            const totalStock = @Model.Sum(s => s.Quantity);
+            const lowStockLocations = @Model.Count(s => s.Quantity <= product.ReorderLevel && s.Quantity > 0);
+            const outOfStockLocations = @Model.Count(s => s.Quantity == 0);
+
+            const today = new Date();
+            const dateStr = today.toISOString().split('T')[0];
+
+            const reportContent = `Stock Report - ${today.toLocaleDateString()}
+        ============================================
+        Product: ${productName || 'N/A'}
+        SKU: ${productSKU || 'N/A'}
+        Generic: ${productGeneric || 'N/A'}
+
+        STOCK BY LOCATION:
+        ${stockLocations.join('\n')}
+
+        Total Stock: ${totalStock} units
+        Low Stock Locations: ${lowStockLocations}
+        Out of Stock Locations: ${outOfStockLocations}
+
+        Generated by PharmaSuital System
+        Generated on: ${today.toLocaleString()}`;
+
+            // Download as text file
+            const blob = new Blob([reportContent], { type: 'text/plain' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+
+            // Create safe filename
+            const safeSKU = (productSKU || 'unknown').replace(/[^a-z0-9]/gi, '_');
+            a.download = `StockReport_${safeSKU}_${dateStr}.txt`;
+
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+
+            // Clean up
+            setTimeout(() => {
+                window.URL.revokeObjectURL(url);
+            }, 100);
+        }
+
+        // Initialize
+        $(document).ready(function() {
+            loadMovementHistory();
+        });
+    </script>
+}

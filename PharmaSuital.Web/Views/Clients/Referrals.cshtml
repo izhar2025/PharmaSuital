@@ -1,0 +1,182 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 5. CLIENT REFERRALS VIEW (Clients/Referrals.cshtml) -->
+@model IEnumerable<Client>
+@{
+    ViewData["Title"] = "Client Referrals";
+    var client = ViewBag.Client as Client;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1>
+            <i class="bi bi-person-lines-fill"></i>
+            Referrals by @client?.FirstName @client?.LastName
+        </h1>
+        <p class="text-muted">
+            Clients referred by @client?.FirstName @client?.LastName
+        </p>
+    </div>
+    <div>
+        <a asp-action="Details" asp-route-id="@client.Id" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Client
+        </a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-info text-white">
+        <h5 class="mb-0">
+            <i class="bi bi-people"></i> 
+            @Model.Count() Referrals Found
+        </h5>
+    </div>
+    <div class="card-body">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Client</th>
+                            <th>Contact</th>
+                            <th>Joined</th>
+                            <th>Purchases</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var referral in Model)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="avatar-circle me-3">
+                                            <span class="initials">
+                                                @referral.FirstName[0]@referral.LastName[0]
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <strong>@referral.FirstName @referral.LastName</strong><br>
+                                            <small class="text-muted">
+                                                @if (referral.DateOfBirth.HasValue)
+                                                {
+                                                    <i class="bi bi-calendar"></i>
+                                                    @CalculateAge(referral.DateOfBirth.Value)
+                                        
+                                                    <span>years</span>
+                                                }
+                                                @if (!string.IsNullOrEmpty(referral.Gender))
+                                                {
+                                                    <i class="bi bi-gender-@referral.Gender.ToLower()"></i> @referral.Gender
+                                                }
+                                            </small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div>
+                                        @if (!string.IsNullOrEmpty(referral.Phone))
+                                        {
+                                            <div>
+                                                <i class="bi bi-telephone"></i> 
+                                                <a href="tel:@referral.Phone">@referral.Phone</a>
+                                            </div>
+                                        }
+                                        @if (!string.IsNullOrEmpty(referral.Email))
+                                        {
+                                            <div>
+                                                <i class="bi bi-envelope"></i> 
+                                                <a href="mailto:@referral.Email">@referral.Email</a>
+                                            </div>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    <small class="text-muted">
+                                        @referral.CreatedAt.ToString("MMM dd, yyyy")
+                                    </small>
+                                </td>
+                                <td>
+                                    <div class="text-center">
+                                        <h5 class="mb-0">0</h5>
+                                        <small class="text-muted">purchases</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (referral.IsActive)
+                                    {
+                                        <span class="badge bg-success">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Inactive</span>
+                                    }
+                                </td>
+                                <td>
+                                    <a asp-action="Details" asp-route-id="@referral.Id" 
+                                       class="btn btn-outline-primary btn-sm">
+                                        <i class="bi bi-eye"></i> View
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5">
+                <div class="text-muted">
+                    <i class="bi bi-people" style="font-size: 3rem;"></i>
+                    <h5 class="mt-3">No Referrals Found</h5>
+                    <p>@client?.FirstName hasn't referred any clients yet.</p>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Referral Statistics -->
+<div class="row mt-4">
+    <div class="col-md-4">
+        <div class="card text-white bg-primary">
+            <div class="card-body text-center">
+                <h5 class="card-title">Total Referrals</h5>
+                <h2 class="mb-0">@Model.Count()</h2>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card text-white bg-success">
+            <div class="card-body text-center">
+                <h5 class="card-title">Active Referrals</h5>
+                <h2 class="mb-0">@Model.Count(r => r.IsActive)</h2>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card text-white bg-info">
+            <div class="card-body text-center">
+                <h5 class="card-title">Recent Referrals</h5>
+                <h2 class="mb-0">
+                    @Model.Count(r => r.CreatedAt >= DateTime.UtcNow.AddMonths(-1))
+                </h2>
+                <small class="opacity-75">Last 30 days</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+@functions {
+    private int CalculateAge(DateTime birthDate)
+    {
+        var today = DateTime.Today;
+        var age = today.Year - birthDate.Year;
+        if (birthDate.Date > today.AddYears(-age)) age--;
+        return age;
+    }
+}

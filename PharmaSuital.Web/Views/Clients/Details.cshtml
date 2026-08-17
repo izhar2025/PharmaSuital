@@ -1,0 +1,535 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- CLIENT DETAILS VIEW (Clients/Details.cshtml) - CORRECTED -->
+@model Client
+@{
+    ViewData["Title"] = "Client Details";
+    // These should be passed from the controller
+    var purchaseHistory = ViewBag.PurchaseHistory as IEnumerable<Sale> ?? new List<Sale>();
+    var totalSpending = ViewBag.TotalSpending as decimal? ?? 0m;
+    var referralCount = ViewBag.ReferralCount as int? ?? 0;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1>
+            <i class="bi bi-person-circle"></i>
+            @Model.FirstName @Model.LastName
+        </h1>
+        <p class="text-muted">
+            Client ID: <strong>#@Model.Id.ToString("D4")</strong>
+            @if (!string.IsNullOrEmpty(Model.Gender) && Model.DateOfBirth.HasValue)
+            {
+                <span> · @Model.Gender, @CalculateAge(Model.DateOfBirth.Value) years</span>
+            }
+        </p>
+    </div>
+    <div>
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Clients
+        </a>
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">
+            <i class="bi bi-pencil"></i> Edit
+        </a>
+        <a asp-controller="Sales" asp-action="Create"
+           asp-route-clientId="@Model.Id" class="btn btn-primary">
+            <i class="bi bi-cart-plus"></i> New Sale
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Client Profile -->
+    <div class="col-md-4">
+        <div class="card mb-4">
+            <div class="card-body text-center">
+                <div class="avatar-circle-xxl mx-auto mb-3">
+                    <span class="initials-xxl">
+                        @Model.FirstName[0]@Model.LastName[0]
+                    </span>
+                </div>
+                <h4>@Model.FirstName @Model.LastName</h4>
+
+                <div class="mb-3">
+                    @if (Model.IsActive)
+                    {
+                        <span class="badge bg-success">Active Client</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">Inactive</span>
+                    }
+
+                    @if (Model.DateOfBirth.HasValue)
+                    {
+                        <span class="badge bg-info ms-2">
+                            @CalculateAge(Model.DateOfBirth.Value) years
+                        </span>
+                    }
+
+                    @if (!string.IsNullOrEmpty(Model.Gender))
+                    {
+                        <span class="badge bg-primary ms-2">@Model.Gender</span>
+                    }
+                </div>
+
+                <div class="list-group list-group-flush">
+                    @if (!string.IsNullOrEmpty(Model.Phone))
+                    {
+                        <div class="list-group-item">
+                            <i class="bi bi-telephone"></i>
+                            <a href="tel:@Model.Phone" class="text-decoration-none">@Model.Phone</a>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrEmpty(Model.Email))
+                    {
+                        <div class="list-group-item">
+                            <i class="bi bi-envelope"></i>
+                            <a href="mailto:@Model.Email" class="text-decoration-none">@Model.Email</a>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrEmpty(Model.Address))
+                    {
+                        <div class="list-group-item">
+                            <i class="bi bi-geo-alt"></i>
+                            <small class="text-muted">@Model.Address</small>
+                        </div>
+                    }
+
+                    <div class="list-group-item">
+                        <i class="bi bi-calendar"></i>
+                        <small class="text-muted">
+                            Client since @Model.CreatedAt.ToString("MMM dd, yyyy")
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Referral Information -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6><i class="bi bi-person-badge"></i> Referral Information</h6>
+            </div>
+            <div class="card-body">
+                @if (Model.ReferredBy != null)
+                {
+                    <div class="text-center">
+                        <div class="avatar-circle-sm mx-auto mb-2">
+                            <span class="initials-sm">
+                                @Model.ReferredBy.FirstName[0]@Model.ReferredBy.LastName[0]
+                            </span>
+                        </div>
+                        <strong>@Model.ReferredBy.FirstName @Model.ReferredBy.LastName</strong><br>
+                        <small class="text-muted">@Model.ReferredByType</small>
+                        <div class="mt-2">
+                            <a asp-action="Details" asp-route-id="@Model.ReferredBy.Id"
+                               class="btn btn-sm btn-outline-primary">
+                                View Referrer
+                            </a>
+                        </div>
+                    </div>
+                }
+                else if (!string.IsNullOrEmpty(Model.ReferredByName))
+                {
+                    <div class="text-center">
+                        <i class="bi bi-person-badge" style="font-size: 2rem;"></i>
+                        <h6 class="mt-2">@Model.ReferredByName</h6>
+                        <small class="text-muted">@Model.ReferredByType</small>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center text-muted py-3">
+                        <i class="bi bi-person-x" style="font-size: 2rem;"></i>
+                        <p class="mt-2 mb-0">Walk-in Client</p>
+                    </div>
+                }
+
+                @if (Model.Referrals != null && Model.Referrals.Any())
+                {
+                    <hr>
+                    <div class="text-center">
+                        <h5>@referralCount</h5>
+                        <small class="text-muted">Referrals Made</small>
+                        <div class="mt-2">
+                            <a asp-action="Referrals" asp-route-id="@Model.Id"
+                               class="btn btn-sm btn-outline-info">
+                                View Referrals
+                            </a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Medical Information -->
+        @if (!string.IsNullOrEmpty(Model.Allergies) || !string.IsNullOrEmpty(Model.MedicalNotes))
+        {
+            <div class="card">
+                <div class="card-header">
+                    <h6><i class="bi bi-file-medical"></i> Medical Information</h6>
+                </div>
+                <div class="card-body">
+                    @if (!string.IsNullOrEmpty(Model.Allergies))
+                    {
+                        <div class="mb-3">
+                            <label class="form-label text-muted">Allergies</label>
+                            <div class="alert alert-warning">
+                                <i class="bi bi-exclamation-triangle"></i>
+                                @Model.Allergies
+                            </div>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrEmpty(Model.MedicalNotes))
+                    {
+                        <div class="mb-3">
+                            <label class="form-label text-muted">Medical Notes</label>
+                            <div class="card">
+                                <div class="card-body">
+                                    <p class="mb-0">@Model.MedicalNotes</p>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Purchase History & Analytics -->
+    <div class="col-md-8">
+        <!-- Client Statistics -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card text-white bg-primary">
+                    <div class="card-body text-center py-3">
+                        <h5 class="card-title">Total Purchases</h5>
+                        <h2 class="mb-0">@purchaseHistory.Count()</h2>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card text-white bg-success">
+                    <div class="card-body text-center py-3">
+                        <h5 class="card-title">Total Spending</h5>
+                        <h2 class="mb-0">@totalSpending.ToString("C")</h2>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card text-white bg-info">
+                    <div class="card-body text-center py-3">
+                        <h5 class="card-title">Avg. Purchase</h5>
+                        <h2 class="mb-0">
+                            @(purchaseHistory.Any() ? (totalSpending / purchaseHistory.Count()).ToString("C") : "$0.00")
+                        </h2>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card text-white bg-warning">
+                    <div class="card-body text-center py-3">
+                        <h5 class="card-title">Last Purchase</h5>
+                        <h6 class="mb-0">
+                            @if (purchaseHistory.Any())
+                            {
+                                @purchaseHistory.OrderByDescending(p => p.SaleDate).First().SaleDate.ToString("MMM dd")
+                            }
+                            else
+                            {
+                                <text>Never</text>
+                            }
+                        </h6>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Purchases -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="bi bi-cart"></i> Recent Purchases</h5>
+                <span class="badge bg-primary">@purchaseHistory.Count() total</span>
+            </div>
+            <div class="card-body">
+                @if (purchaseHistory.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Invoice #</th>
+                                    <th>Items</th>
+                                    <th>Location</th>
+                                    <th>Amount</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var sale in purchaseHistory.OrderByDescending(p => p.SaleDate).Take(10))
+                                {
+                                    <tr>
+                                        <td>@sale.SaleDate.ToString("MMM dd, yyyy")</td>
+                                        <td>
+                                            <a asp-controller="Sales" asp-action="Details" asp-route-id="@sale.Id"
+                                               class="text-decoration-none">
+                                                @sale.InvoiceNumber
+                                            </a>
+                                        </td>
+                                        <td>@sale.SaleItems.Count items</td>
+                                        <td>@(sale.Location?.Name ?? "Unknown")</td>
+                                        <td>
+                                            <strong>@sale.TotalAmount.ToString("C")</strong>
+                                        </td>
+                                        <td>
+                                            <a asp-controller="Sales" asp-action="Details" asp-route-id="@sale.Id"
+                                               class="btn btn-sm btn-outline-primary">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if (purchaseHistory.Count() > 10)
+                    {
+                        <div class="text-center mt-3">
+                            <a href="#allPurchases" class="btn btn-outline-secondary btn-sm">
+                                View All @purchaseHistory.Count() Purchases
+                            </a>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="text-center py-5">
+                        <div class="text-muted">
+                            <i class="bi bi-cart" style="font-size: 3rem;"></i>
+                            <h5 class="mt-3">No Purchase History</h5>
+                            <p>This client hasn't made any purchases yet.</p>
+                            <a asp-controller="Sales" asp-action="Create" asp-route-clientId="@Model.Id"
+                               class="btn btn-primary">
+                                <i class="bi bi-cart-plus"></i> Create First Sale
+                            </a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Purchase Analytics -->
+        @if (purchaseHistory.Any())
+        {
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-graph-up"></i> Purchase Analytics</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <canvas id="purchaseChart" height="150"></canvas>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Purchase Summary</h6>
+                            <div class="list-group list-group-flush">
+                                <div class="list-group-item d-flex justify-content-between">
+                                    <span>Total Purchases:</span>
+                                    <strong>@purchaseHistory.Count()</strong>
+                                </div>
+                                <div class="list-group-item d-flex justify-content-between">
+                                    <span>Total Spending:</span>
+                                    <strong>@totalSpending.ToString("C")</strong>
+                                </div>
+                                <div class="list-group-item d-flex justify-content-between">
+                                    <span>Average Purchase:</span>
+                                    <strong>@((totalSpending / purchaseHistory.Count()).ToString("C"))</strong>
+                                </div>
+                                <div class="list-group-item d-flex justify-content-between">
+                                    <span>Last Purchase:</span>
+                                    <strong>@purchaseHistory.Max(p => p.SaleDate).ToString("MMM dd, yyyy")</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- All Purchases Section -->
+@if (purchaseHistory.Any())
+{
+    <div class="card mt-4" id="allPurchases">
+        <div class="card-header">
+            <h5><i class="bi bi-clock-history"></i> All Purchase History</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Invoice #</th>
+                            <th>Location</th>
+                            <th>Items</th>
+                            <th>Subtotal</th>
+                            <th>Tax</th>
+                            <th>Discount</th>
+                            <th>Total</th>
+                            <th>Payment</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var sale in purchaseHistory.OrderByDescending(p => p.SaleDate))
+                        {
+                            <tr>
+                                <td>@sale.SaleDate.ToString("MMM dd, yyyy")</td>
+                                <td>
+                                    <a asp-controller="Sales" asp-action="Details" asp-route-id="@sale.Id"
+                                       class="text-decoration-none">
+                                        @sale.InvoiceNumber
+                                    </a>
+                                </td>
+                                <td>@(sale.Location?.Name ?? "Unknown")</td>
+                                <td>@sale.SaleItems.Count</td>
+                                <td>@sale.SubTotal.ToString("C")</td>
+                                <td>@sale.TaxAmount.ToString("C")</td>
+                                <td>@sale.DiscountAmount.ToString("C")</td>
+                                <td><strong>@sale.TotalAmount.ToString("C")</strong></td>
+                                <td>
+                                    <span class="badge bg-@(sale.PaymentMethod == "Cash" ? "success" : "primary")">
+                                        @sale.PaymentMethod
+                                    </span>
+                                </td>
+                                <td>
+                                    @if (sale.IsReturned)
+                                    {
+                                        <span class="badge bg-danger">Returned</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">Completed</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
+@functions {
+    private int CalculateAge(DateTime birthDate)
+    {
+        var today = DateTime.Today;
+        var age = today.Year - birthDate.Year;
+        if (birthDate.Date > today.AddYears(-age)) age--;
+        return age;
+    }
+}
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        @if (purchaseHistory.Any())
+        {
+                // Get the last 10 purchases for the chart
+                var recentPurchases = purchaseHistory.OrderBy(p => p.SaleDate).Take(10).ToList();
+                if (recentPurchases.Any())
+                {
+                        <text>
+                        // Purchase Chart
+                        const purchaseCtx = document.getElementById('purchaseChart').getContext('2d');
+                        const purchaseChart = new Chart(purchaseCtx, {
+                            type: 'line',
+                            data: {
+                                labels: [
+                                    @foreach (var sale in recentPurchases)
+                                    {
+                                            @Html.Raw($"'{sale.SaleDate.ToString("MMM dd")}',")
+                                    }
+                                ],
+                                datasets: [{
+                                    label: 'Purchase Amount ($)',
+                                    data: [
+                                        @foreach (var sale in recentPurchases)
+                                        {
+                                                @Html.Raw($"{sale.TotalAmount},")
+                                        }
+                                    ],
+                                    borderColor: '#0d6efd',
+                                    backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                                    tension: 0.3
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                plugins: {
+                                    legend: {
+                                        display: false
+                                    }
+                                },
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        ticks: {
+                                            callback: function(value) {
+                                                return '$' + value;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                        </text>
+                }
+        }
+    </script>
+
+    <style>
+        .avatar-circle-xxl {
+            width: 100px;
+            height: 100px;
+            background-color: #0d6efd;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+            .avatar-circle-xxl .initials-xxl {
+                color: white;
+                font-weight: bold;
+                font-size: 36px;
+            }
+
+        .avatar-circle-sm {
+            width: 30px;
+            height: 30px;
+            background-color: #6c757d;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+            .avatar-circle-sm .initials-sm {
+                color: white;
+                font-weight: bold;
+                font-size: 12px;
+            }
+    </style>
+}

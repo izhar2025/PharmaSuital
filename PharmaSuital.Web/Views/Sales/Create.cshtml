@@ -1,0 +1,358 @@
+﻿@using PharmaSuital.Models.Entities
+@using PharmaSuital.Models.ViewModels
+@model SaleViewModel
+@{
+    ViewData["Title"] = "Point of Sale";
+}
+
+<style>
+    .pos-container {
+        background: #f8f9fa;
+        min-height: 100vh;
+        padding: 1rem 0;
+    }
+
+    .step-indicator {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 2rem;
+    }
+
+    .step {
+        flex: 1;
+        text-align: center;
+        position: relative;
+    }
+
+    .step-number {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: #e9ecef;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        margin-bottom: 0.5rem;
+    }
+
+    .step.active .step-number {
+        background: var(--primary-color);
+        color: white;
+    }
+
+    .step.completed .step-number {
+        background: #28a745;
+        color: white;
+    }
+
+    .step-line {
+        position: absolute;
+        top: 20px;
+        left: 50%;
+        width: 100%;
+        height: 2px;
+        background: #e9ecef;
+        z-index: -1;
+    }
+
+    .step:last-child .step-line {
+        display: none;
+    }
+
+    .cart-badge {
+        position: absolute;
+        top: -8px;
+        right: -8px;
+    }
+</style>
+
+<div class="pos-container">
+    <div class="container-fluid">
+        <!-- Progress Steps -->
+        <div class="step-indicator">
+            <div class="step active" id="step1">
+                <div class="step-number">1</div>
+                <small>Location & Client</small>
+                <div class="step-line"></div>
+            </div>
+            <div class="step" id="step2">
+                <div class="step-number">2</div>
+                <small>Add Products</small>
+                <div class="step-line"></div>
+            </div>
+            <div class="step" id="step3">
+                <div class="step-number">3</div>
+                <small>Payment</small>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- LEFT SIDE - Product Search & Cart -->
+            <div class="col-lg-8">
+                <!-- STEP 1: Location & Client Selection -->
+                <div class="card mb-3" id="locationClientCard">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="bi bi-1-circle-fill"></i> Select Location & Client</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Sale Location *</label>
+                                <select class="form-select form-select-lg" id="locationId" required>
+                                    <option value="">-- Select Location --</option>
+                                    @if (ViewBag.Locations != null)
+                                    {
+                                        foreach (var location in ViewBag.Locations as IEnumerable<Location>)
+                                        {
+                                            <option value="@location.Id">
+                                                <i class="bi bi-shop"></i> @location.Name (@location.Type)
+                                            </option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Client (Optional)</label>
+                                <div class="input-group input-group-lg">
+                                    <select class="form-select" id="clientSelect">
+                                        <option value="">Walk-in Customer</option>
+                                        @if (ViewBag.Clients != null)
+                                        {
+                                            foreach (var client in ViewBag.Clients as IEnumerable<Client>)
+                                            {
+                                                <option value="@client.Id">
+                                                    @client.FirstName @client.LastName - @client.Phone
+                                                </option>
+                                            }
+                                        }
+                                    </select>
+                                    <button class="btn btn-outline-secondary" type="button"
+                                            onclick="$('#clientSearchModal').modal('show')">
+                                        <i class="bi bi-search"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-end mt-3">
+                            <button class="btn btn-primary btn-lg" onclick="goToStep(2)">
+                                Continue <i class="bi bi-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STEP 2: Product Search & Cart -->
+                <div class="card mb-3" id="productCard" style="display:none;">
+                    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="bi bi-2-circle-fill"></i> Add Products to Cart</h5>
+                        <button class="btn btn-sm btn-light" onclick="goToStep(1)">
+                            <i class="bi bi-arrow-left"></i> Back
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <!-- Search Bar -->
+                        <div class="input-group input-group-lg mb-3">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="text" id="searchProduct" class="form-control"
+                                   placeholder="Search by product name, SKU, or scan barcode..."
+                                   autofocus>
+                        </div>
+
+                        <!-- Search Results -->
+                        <div id="searchResults" style="display:none; max-height:300px; overflow-y:auto;"></div>
+
+                        <!-- Shopping Cart -->
+                        <div class="card border-success mt-3">
+                            <div class="card-header bg-success text-white d-flex justify-content-between">
+                                <span><i class="bi bi-cart-fill"></i> Shopping Cart</span>
+                                <span class="badge bg-light text-dark" id="cartCount">0 items</span>
+                            </div>
+                            <div class="card-body">
+                                <div id="emptyCart" class="text-center py-5">
+                                    <i class="bi bi-cart3" style="font-size:3rem; color:#ccc;"></i>
+                                    <p class="text-muted mt-2">No items in cart. Start searching products above.</p>
+                                </div>
+                                <div id="cartItems"></div>
+                            </div>
+                        </div>
+
+                        <div class="text-end mt-3">
+                            <button class="btn btn-success btn-lg" onclick="goToStep(3)" id="continueToPayment" disabled>
+                                Continue to Payment <i class="bi bi-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STEP 3: Payment Details -->
+                <div class="card mb-3" id="paymentCard" style="display:none;">
+                    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="bi bi-3-circle-fill"></i> Payment & Checkout</h5>
+                        <button class="btn btn-sm btn-light" onclick="goToStep(2)">
+                            <i class="bi bi-arrow-left"></i> Back
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <!-- Payment Method -->
+                            <div class="col-md-6">
+                                <h6 class="mb-3"><i class="bi bi-credit-card"></i> Payment Method</h6>
+                                <div class="btn-group-vertical w-100" role="group">
+                                    <input type="radio" class="btn-check" name="paymentMethodRadio"
+                                           id="radioCash" value="Cash" checked>
+                                    <label class="btn btn-outline-primary text-start" for="radioCash">
+                                        <i class="bi bi-cash-coin"></i> Cash
+                                    </label>
+
+                                    <input type="radio" class="btn-check" name="paymentMethodRadio"
+                                           id="radioCard" value="Card">
+                                    <label class="btn btn-outline-primary text-start" for="radioCard">
+                                        <i class="bi bi-credit-card-2-front"></i> Credit/Debit Card
+                                    </label>
+
+                                    <input type="radio" class="btn-check" name="paymentMethodRadio"
+                                           id="radioInsurance" value="Insurance">
+                                    <label class="btn btn-outline-primary text-start" for="radioInsurance">
+                                        <i class="bi bi-shield-check"></i> Insurance
+                                    </label>
+
+                                    <input type="radio" class="btn-check" name="paymentMethodRadio"
+                                           id="radioLoan" value="Loan">
+                                    <label class="btn btn-outline-warning text-start" for="radioLoan">
+                                        <i class="bi bi-calendar-check"></i> Loan/Credit
+                                    </label>
+                                </div>
+
+                                <!-- Payment Reference -->
+                                <div id="paymentReferenceDiv" class="mt-3" style="display:none;">
+                                    <label class="form-label">Reference/Transaction ID</label>
+                                    <input type="text" id="paymentReference" class="form-control"
+                                           placeholder="Enter reference number">
+                                </div>
+
+                                <!-- Loan Options -->
+                                <div id="loanOptions" class="mt-3" style="display:none;">
+                                    <div class="alert alert-warning">
+                                        <i class="bi bi-exclamation-triangle"></i>
+                                        <strong>Loan Payment</strong> requires a registered client.
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">Due Date</label>
+                                        <input type="date" id="dueDate" class="form-control">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">Installments</label>
+                                        <input type="number" id="numberOfInstallments"
+                                               class="form-control" min="1" value="1">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">Interest Rate (%)</label>
+                                        <input type="number" id="interestRate" class="form-control"
+                                               step="0.01" value="0">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Prescription -->
+                            <div class="col-md-6">
+                                <h6 class="mb-3"><i class="bi bi-prescription"></i> Prescription (Optional)</h6>
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" id="hasPrescription">
+                                    <label class="form-check-label">This sale requires prescription</label>
+                                </div>
+
+                                <div id="prescriptionFields" style="display:none;">
+                                    <div class="mb-2">
+                                        <label class="form-label">Doctor's Name</label>
+                                        <input type="text" id="doctorName" class="form-control">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">License Number</label>
+                                        <input type="text" id="doctorLicense" class="form-control">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">Upload Prescription</label>
+                                        <input type="file" id="prescriptionImage" class="form-control"
+                                               accept=".jpg,.jpeg,.png,.pdf">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">Notes</label>
+                                        <textarea id="prescriptionNotes" class="form-control" rows="2"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Additional Notes -->
+                        <div class="mt-3">
+                            <label class="form-label">Sale Notes (Optional)</label>
+                            <textarea id="saleNotes" class="form-control" rows="2"
+                                      placeholder="Any special instructions or notes..."></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT SIDE - Order Summary -->
+            <div class="col-lg-4">
+                <div class="card sticky-top" style="top:20px;">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0"><i class="bi bi-receipt"></i> Order Summary</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Subtotal:</span>
+                            <strong id="subtotal">$0.00</strong>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Tax (5%):</span>
+                            <strong id="tax">$0.00</strong>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>Discount:</span>
+                            <div class="input-group input-group-sm" style="width:120px;">
+                                <span class="input-group-text">$</span>
+                                <input type="number" id="discount" class="form-control"
+                                       value="0" min="0" step="0.01" onchange="updateTotals()">
+                            </div>
+                        </div>
+                        <hr>
+                        <div class="d-flex justify-content-between mb-3">
+                            <h5>Total:</h5>
+                            <h5 class="text-success" id="total">$0.00</h5>
+                        </div>
+
+                        <button class="btn btn-success btn-lg w-100" onclick="checkout()" id="checkoutBtn" disabled>
+                            <i class="bi bi-check-circle-fill"></i> Complete Sale
+                        </button>
+                        <button class="btn btn-outline-danger w-100 mt-2" onclick="clearCart()">
+                            <i class="bi bi-x-circle"></i> Clear Cart
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Client Search Modal -->
+<div class="modal fade" id="clientSearchModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-search"></i> Search Client</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="text" id="searchClient" class="form-control mb-3"
+                       placeholder="Search by name, phone, or email...">
+                <div id="clientSearchResults"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/pos-sale.js"></script>
+}

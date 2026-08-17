@@ -1,0 +1,290 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 1. LOCATIONS INDEX VIEW (Locations/Index.cshtml) -->
+@model IEnumerable<Location>
+@{
+    ViewData["Title"] = "Locations Management";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1><i class="bi bi-shop"></i> Locations Management</h1>
+        <p class="text-muted">Manage store and warehouse locations</p>
+    </div>
+    <div>
+        <a asp-action="Create" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Add Location
+        </a>
+    </div>
+</div>
+
+<!-- Location Type Tabs -->
+<div class="card mb-4">
+    <div class="card-header">
+        <ul class="nav nav-tabs card-header-tabs" id="locationTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="all-tab" data-bs-toggle="tab"
+                        data-bs-target="#all" type="button" role="tab">
+                    <i class="bi bi-grid"></i> All Locations
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="stores-tab" data-bs-toggle="tab"
+                        data-bs-target="#stores" type="button" role="tab">
+                    <i class="bi bi-shop"></i> Stores
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="warehouses-tab" data-bs-toggle="tab"
+                        data-bs-target="#warehouses" type="button" role="tab">
+                    <i class="bi bi-building"></i> Warehouses
+                </button>
+            </li>
+        </ul>
+    </div>
+
+    <div class="card-body">
+        <div class="tab-content" id="locationTabsContent">
+            <!-- All Locations -->
+            <div class="tab-pane fade show active" id="all" role="tabpanel">
+                <div class="row">
+                    @foreach (var location in Model)
+                    {
+                        <div class="col-md-4 mb-4">
+                            <div class="card h-100 location-card">
+                                <div class="card-header bg-@(location.Type == "Warehouse" ? "info" : "primary") text-white">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <h5 class="mb-0">
+                                            <i class="bi bi-@(location.Type == "Warehouse" ? "building" : "shop")"></i>
+                                            @location.Name
+                                        </h5>
+                                        <span class="badge bg-light text-dark">
+                                            @location.Type
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <i class="bi bi-geo-alt"></i>
+                                        <small class="text-muted">@location.Address</small>
+                                    </div>
+                                    <div class="mb-3">
+                                        <i class="bi bi-telephone"></i>
+                                        <small>@location.Phone</small>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-6">
+                                            <small class="text-muted d-block">Capacity</small>
+                                            <strong>@location.Capacity.ToString("N0")</strong>
+                                        </div>
+                                        <div class="col-6">
+                                            <small class="text-muted d-block">Status</small>
+                                            @if (location.IsActive)
+                                            {
+                                                <span class="badge bg-success">Active</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary">Inactive</span>
+                                            }
+                                        </div>
+                                    </div>
+                                    <hr>
+                                    <div class="d-flex justify-content-between">
+                                        <small class="text-muted">
+                                            Created: @location.CreatedAt.ToString("MMM dd, yyyy")
+                                        </small>
+                                    </div>
+                                </div>
+                                <div class="card-footer bg-transparent">
+                                    <div class="btn-group w-100">
+                                        <a asp-action="Details" asp-route-id="@location.Id"
+                                           class="btn btn-outline-primary btn-sm">
+                                            <i class="bi bi-eye"></i> View
+                                        </a>
+                                        <a asp-action="Edit" asp-route-id="@location.Id"
+                                           class="btn btn-outline-warning btn-sm">
+                                            <i class="bi bi-pencil"></i> Edit
+                                        </a>
+                                        @if (User.IsInRole("Admin"))
+                                        {
+                                            <button class="btn btn-outline-danger btn-sm"
+                                                    onclick="confirmDelete(@location.Id, '@location.Name')">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @if (!Model.Any())
+                    {
+                        <div class="col-12 text-center py-5">
+                            <div class="text-muted">
+                                <i class="bi bi-shop" style="font-size: 3rem;"></i>
+                                <h5 class="mt-3">No Locations Found</h5>
+                                <p>Add your first location to get started</p>
+                                <a asp-action="Create" class="btn btn-primary">
+                                    <i class="bi bi-plus-circle"></i> Add Location
+                                </a>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Stores Only -->
+            <div class="tab-pane fade" id="stores" role="tabpanel">
+                <div class="row">
+                    @foreach (var location in Model.Where(l => l.Type == "Store"))
+                    {
+                        <div class="col-md-4 mb-4">
+                            @await Html.PartialAsync("_LocationCard", location)
+                        </div>
+                    }
+
+                    @if (!Model.Any(l => l.Type == "Store"))
+                    {
+                        <div class="col-12 text-center py-5">
+                            <div class="text-muted">
+                                <i class="bi bi-shop" style="font-size: 3rem;"></i>
+                                <h5 class="mt-3">No Stores Found</h5>
+                                <p>Add a store location to start selling</p>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Warehouses Only -->
+            <div class="tab-pane fade" id="warehouses" role="tabpanel">
+                <div class="row">
+                    @foreach (var location in Model.Where(l => l.Type == "Warehouse"))
+                    {
+                        <div class="col-md-4 mb-4">
+                            @await Html.PartialAsync("_LocationCard", location)
+                        </div>
+                    }
+
+                    @if (!Model.Any(l => l.Type == "Warehouse"))
+                    {
+                        <div class="col-12 text-center py-5">
+                            <div class="text-muted">
+                                <i class="bi bi-building" style="font-size: 3rem;"></i>
+                                <h5 class="mt-3">No Warehouses Found</h5>
+                                <p>Add a warehouse for inventory storage</p>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Statistics -->
+<div class="row">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Total Locations</h5>
+                        <h2 class="mb-0">@Model.Count()</h2>
+                    </div>
+                    <i class="bi bi-pin-map" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Active Locations</h5>
+                        <h2 class="mb-0">@Model.Count(l => l.IsActive)</h2>
+                    </div>
+                    <i class="bi bi-check-circle" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-info">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Stores</h5>
+                        <h2 class="mb-0">@Model.Count(l => l.Type == "Store")</h2>
+                    </div>
+                    <i class="bi bi-shop" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Warehouses</h5>
+                        <h2 class="mb-0">@Model.Count(l => l.Type == "Warehouse")</h2>
+                    </div>
+                    <i class="bi bi-building" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Delete Location</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete <strong id="locationName"></strong>?</p>
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    <strong>Warning:</strong> This action cannot be undone.
+                    Make sure there is no stock in this location before deleting.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form id="deleteForm" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-danger">Delete Location</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function confirmDelete(id, name) {
+            $('#locationName').text(name);
+            $('#deleteForm').attr('action', '/Locations/Delete/' + id);
+            $('#deleteModal').modal('show');
+        }
+
+        // Initialize tabs
+        $(document).ready(function() {
+            // Show active tab on page load
+            const urlParams = new URLSearchParams(window.location.search);
+            const tab = urlParams.get('tab');
+            if (tab) {
+                $(`#${tab}-tab`).tab('show');
+            }
+        });
+    </script>
+}

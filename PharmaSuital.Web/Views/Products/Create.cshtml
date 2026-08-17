@@ -1,0 +1,184 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 1. PRODUCT CREATE VIEW (Products/Create.cshtml) -->
+@model Product
+@{
+    ViewData["Title"] = "Add New Product";
+}
+
+<div class="row">
+    <div class="col-md-8 offset-md-2">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4><i class="bi bi-plus-circle"></i> Add New Product</h4>
+            </div>
+            <div class="card-body">
+                <form asp-action="Create" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="row">
+                        <!-- Basic Information -->
+                        <div class="col-md-6">
+                            <h5 class="mb-3"><i class="bi bi-info-circle"></i> Basic Information</h5>
+
+                            <div class="mb-3">
+                                <label asp-for="SKU" class="form-label">SKU / Product Code *</label>
+                                <input asp-for="SKU" class="form-control" placeholder="e.g., PARACET-500" required>
+                                <span asp-validation-for="SKU" class="text-danger"></span>
+                                <small class="form-text text-muted">Unique product identifier</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Name" class="form-label">Product Name *</label>
+                                <input asp-for="Name" class="form-control" placeholder="e.g., Paracetamol 500mg" required>
+                                <span asp-validation-for="Name" class="text-danger"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="GenericName" class="form-label">Generic Name</label>
+                                <input asp-for="GenericName" class="form-control" placeholder="e.g., Acetaminophen">
+                                <span asp-validation-for="GenericName" class="text-danger"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Brand" class="form-label">Brand</label>
+                                <input asp-for="Brand" class="form-control" placeholder="e.g., Tylenol">
+                                <span asp-validation-for="Brand" class="text-danger"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Category" class="form-label">Category *</label>
+                                <select asp-for="Category" class="form-select" required>
+                                    <option value="">Select Category</option>
+                                    <option value="Tablet">Tablet</option>
+                                    <option value="Capsule">Capsule</option>
+                                    <option value="Syrup">Syrup</option>
+                                    <option value="Injection">Injection</option>
+                                    <option value="Ointment">Ointment</option>
+                                    <option value="Cream">Cream</option>
+                                    <option value="Drops">Drops</option>
+                                    <option value="Inhaler">Inhaler</option>
+                                    <option value="Powder">Powder</option>
+                                    <option value="Suppository">Suppository</option>
+                                    <option value="Medical Equipment">Medical Equipment</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                                <span asp-validation-for="Category" class="text-danger"></span>
+                            </div>
+                        </div>
+
+                        <!-- Pricing & Stock -->
+                        <div class="col-md-6">
+                            <h5 class="mb-3"><i class="bi bi-currency-dollar"></i> Pricing & Stock</h5>
+
+                            <div class="mb-3">
+                                <label asp-for="Manufacturer" class="form-label">Manufacturer</label>
+                                <input asp-for="Manufacturer" class="form-control" placeholder="e.g., Pfizer">
+                                <span asp-validation-for="Manufacturer" class="text-danger"></span>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label asp-for="CostPrice" class="form-label">Cost Price *</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">$</span>
+                                            <input asp-for="CostPrice" class="form-control" type="number" step="0.01" min="0" required>
+                                        </div>
+                                        <span asp-validation-for="CostPrice" class="text-danger"></span>
+                                        <small class="form-text text-muted">Purchase price per unit</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label asp-for="SellingPrice" class="form-label">Selling Price *</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">$</span>
+                                            <input asp-for="SellingPrice" class="form-control" type="number" step="0.01" min="0" required>
+                                        </div>
+                                        <span asp-validation-for="SellingPrice" class="text-danger"></span>
+                                        <small class="form-text text-muted">Retail price per unit</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label asp-for="ReorderLevel" class="form-label">Reorder Level *</label>
+                                        <input asp-for="ReorderLevel" class="form-control" type="number" min="0" value="50" required>
+                                        <span asp-validation-for="ReorderLevel" class="text-danger"></span>
+                                        <small class="form-text text-muted">Alert when stock reaches this level</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label asp-for="SafetyStock" class="form-label">Safety Stock *</label>
+                                        <input asp-for="SafetyStock" class="form-control" type="number" min="0" value="25" required>
+                                        <span asp-validation-for="SafetyStock" class="text-danger"></span>
+                                        <small class="form-text text-muted">Critical minimum stock level</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mb-3 form-check">
+                                <input asp-for="IsActive" class="form-check-input" checked>
+                                <label asp-for="IsActive" class="form-check-label">Active Product</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="mb-3">
+                                <label asp-for="Description" class="form-label">Description</label>
+                                <textarea asp-for="Description" class="form-control" rows="3"
+                                          placeholder="Product description, usage instructions, etc."></textarea>
+                                <span asp-validation-for="Description" class="text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="row mt-4">
+                        <div class="col-md-12">
+                            <div class="d-flex justify-content-between">
+                                <a asp-action="Index" class="btn btn-outline-secondary">
+                                    <i class="bi bi-arrow-left"></i> Cancel
+                                </a>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-save"></i> Save Product
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Auto-calculate selling price based on markup
+        $('#CostPrice').on('input', function() {
+            const costPrice = parseFloat($(this).val()) || 0;
+            if (costPrice > 0) {
+                // Default markup of 30%
+                const sellingPrice = costPrice * 1.3;
+                $('#SellingPrice').val(sellingPrice.toFixed(2));
+            }
+        });
+
+        // Ensure selling price is not less than cost price
+        $('#SellingPrice').on('change', function() {
+            const costPrice = parseFloat($('#CostPrice').val()) || 0;
+            const sellingPrice = parseFloat($(this).val()) || 0;
+
+            if (sellingPrice < costPrice) {
+                alert('Selling price cannot be less than cost price!');
+                $(this).val(costPrice.toFixed(2));
+            }
+        });
+    </script>
+}

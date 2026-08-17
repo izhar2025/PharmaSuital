@@ -1,0 +1,216 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 5. EXPIRING PRODUCTS VIEW (Products/Expiring.cshtml) -->
+@model IEnumerable<ProductBatch>
+@{
+    ViewData["Title"] = "Expiring Products";
+    var days = ViewBag.Days;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1><i class="bi bi-clock-history text-danger"></i> Expiring Products</h1>
+        <p class="text-muted">Products expiring within @days days</p>
+    </div>
+    <div>
+        <div class="btn-group">
+            <a asp-action="Expiring" asp-route-days="30" 
+               class="btn btn-outline-@(days == 30 ? "danger active" : "danger")">
+                30 Days
+            </a>
+            <a asp-action="Expiring" asp-route-days="60" 
+               class="btn btn-outline-@(days == 60 ? "warning active" : "warning")">
+                60 Days
+            </a>
+            <a asp-action="Expiring" asp-route-days="90" 
+               class="btn btn-outline-@(days == 90 ? "info active" : "info")">
+                90 Days
+            </a>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary ms-2">
+            <i class="bi bi-arrow-left"></i> Back to Products
+        </a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-danger text-white">
+        <h5 class="mb-0">
+            <i class="bi bi-exclamation-triangle"></i> 
+            @Model.Count() Batches Expiring Soon
+        </h5>
+    </div>
+    <div class="card-body">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Batch #</th>
+                            <th>Manufacture Date</th>
+                            <th>Expiry Date</th>
+                            <th>Days Left</th>
+                            <th>Quantity</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var batch in Model.OrderBy(b => b.ExpiryDate))
+                        {
+                            var daysLeft = batch.DaysUntilExpiry;
+                            var isExpired = batch.IsExpired;
+                            var rowClass = isExpired ? "table-danger" : 
+                                         daysLeft < 30 ? "table-danger" : 
+                                         daysLeft < 60 ? "table-warning" : "table-info";
+                            
+                            <tr class="@rowClass">
+                                <td>
+                                    <div>
+                                        <strong>@batch.Product?.Name</strong><br>
+                                        <small class="text-muted">@batch.Product?.GenericName</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <strong>@batch.BatchNumber</strong>
+                                </td>
+                                <td>@batch.ManufactureDate.ToString("MMM dd, yyyy")</td>
+                                <td>@batch.ExpiryDate.ToString("MMM dd, yyyy")</td>
+                                <td>
+                                    @if (isExpired)
+                                    {
+                                        <span class="badge bg-danger">EXPIRED</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="fw-bold">@daysLeft days</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge bg-@(batch.RemainingQuantity > 0 ? "primary" : "secondary")">
+                                        @batch.RemainingQuantity of @batch.InitialQuantity
+                                    </span>
+                                </td>
+                                <td>
+                                    @if (isExpired)
+                                    {
+                                        <span class="badge bg-danger">Expired</span>
+                                    }
+                                    else if (daysLeft < 30)
+                                    {
+                                        <span class="badge bg-danger">Critical</span>
+                                    }
+                                    else if (daysLeft < 60)
+                                    {
+                                        <span class="badge bg-warning">Warning</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-info">Near Expiry</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <a asp-action="Details" asp-controller="Products" 
+                                           asp-route-id="@batch.ProductId" class="btn btn-outline-primary">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        <button class="btn btn-outline-warning" 
+                                                onclick="markForDiscount(@batch.Id)">
+                                            <i class="bi bi-tag"></i> Discount
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Summary Section -->
+            <div class="row mt-4">
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <h6>Expiry Summary</h6>
+                            <div class="d-flex justify-content-between">
+                                <span>Expired:</span>
+                                <span class="badge bg-danger">@Model.Count(b => b.IsExpired)</span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span> 30 Days:</span>
+                                <span class="badge bg-danger">@Model.Count(b => !b.IsExpired && b.DaysUntilExpiry < 30)</span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span>30-60 Days:</span>
+                                <span class="badge bg-warning">@Model.Count(b => b.DaysUntilExpiry >= 30 && b.DaysUntilExpiry < 60)</span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span>60-90 Days:</span>
+                                <span class="badge bg-info">@Model.Count(b => b.DaysUntilExpiry >= 60 && b.DaysUntilExpiry <= 90)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-8">
+                    <div class="card">
+                        <div class="card-body">
+                            <h6>Recommended Actions</h6>
+                            <ul class="list-group list-group-flush">
+                                <li class="list-group-item">
+                                    <i class="bi bi-check-circle text-success"></i>
+                                    <strong>For expired products:</strong> Remove from sale immediately and document disposal
+                                </li>
+                                <li class="list-group-item">
+                                    <i class="bi bi-tag text-warning"></i>
+                                    <strong>For products expiring in 30 days:</strong> Apply discounts to clear stock
+                                </li>
+                                <li class="list-group-item">
+                                    <i class="bi bi-arrow-left-right text-info"></i>
+                                    <strong>For products expiring in 30-60 days:</strong> Transfer to high-traffic locations
+                                </li>
+                                <li class="list-group-item">
+                                    <i class="bi bi-bell text-primary"></i>
+                                    <strong>For all near-expiry products:</strong> Create sales alerts and notifications
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5">
+                <div class="text-success">
+                    <i class="bi bi-check-circle" style="font-size: 4rem;"></i>
+                    <h4 class="mt-3">No Products Expiring Soon!</h4>
+                    <p class="text-muted">Great job! All products have good expiry dates.</p>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function markForDiscount(batchId) {
+            if (confirm('Apply 20% discount to this batch to clear stock?')) {
+                // This would typically make an AJAX call to update pricing
+                alert('Discount applied! This batch will now be sold at 20% off.');
+                
+                // Show discount tag in UI
+                const row = event.target.closest('tr');
+                const statusCell = row.querySelector('td:nth-child(7)');
+                statusCell.innerHTML = '<span class="badge bg-success">20% OFF</span>';
+            }
+        }
+        
+        // Auto-refresh every 5 minutes to check for new expiring products
+        setInterval(() => {
+            location.reload();
+        }, 5 * 60 * 1000); // 5 minutes
+    </script>
+}

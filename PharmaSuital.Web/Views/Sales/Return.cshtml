@@ -1,0 +1,298 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 5. SALE RETURN VIEW (Sales/Return.cshtml) -->
+@model SaleReturn
+@{
+    ViewData["Title"] = "Process Return";
+    var sale = ViewBag.Sale as Sale;
+}
+
+<div class="row">
+    <div class="col-md-8 offset-md-2">
+        <div class="card">
+            <div class="card-header bg-warning">
+                <h4><i class="bi bi-arrow-counterclockwise"></i> Process Return</h4>
+            </div>
+            <div class="card-body">
+                <!-- Sale Information -->
+                <div class="alert alert-info mb-4">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Sale Information</h6>
+                            <p class="mb-1">
+                                <strong>Invoice #:</strong> @sale?.InvoiceNumber<br>
+                                <strong>Date:</strong> @sale?.SaleDate.ToString("MMMM dd, yyyy")<br>
+                                <strong>Client:</strong> @(sale?.Client != null ? $"{sale.Client.FirstName} {sale.Client.LastName}" : "Walk-in")<br>
+                                <strong>Total Amount:</strong> @sale?.TotalAmount.ToString("C")
+                            </p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Current Status</h6>
+                            <p class="mb-1">
+                                <strong>Items Sold:</strong> @sale?.SaleItems.Count<br>
+                                <strong>Payment Method:</strong> @sale?.PaymentMethod<br>
+                                <strong>Sold By:</strong> @sale?.SoldBy?.FirstName @sale?.SoldBy?.LastName<br>
+                                <strong>Location:</strong> @sale?.Location?.Name
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                
+                <form asp-action="Return" method="post" id="returnForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="SaleId" />
+                    
+                    <!-- Return Items -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5><i class="bi bi-cart-x"></i> Select Items to Return</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table">
+                                    <thead>
+                                        <tr>
+                                            <th>Product</th>
+                                            <th>Quantity Sold</th>
+                                            <th>Quantity to Return</th>
+                                            <th>Unit Price</th>
+                                            <th>Refund Amount</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="returnItemsTable">
+                                        @if (sale?.SaleItems != null)
+                                        {
+                                            foreach (var item in sale.SaleItems)
+                                            {
+                                                <tr>
+                                                    <td>
+                                                        <div>
+                                                            <strong>@item.Product?.Name</strong><br>
+                                                            <small class="text-muted">@item.Product?.GenericName</small>
+                                                        </div>
+                                                    </td>
+                                                    <td>@item.Quantity</td>
+                                                    <td>
+                                                        <input type="number" 
+                                                               class="form-control form-control-sm return-quantity" 
+                                                               data-itemid="@item.Id" 
+                                                               data-unitprice="@item.UnitPrice"
+                                                               min="0" max="@item.Quantity" 
+                                                               value="0"
+                                                               onchange="calculateRefund()">
+                                                    </td>
+                                                    <td>@item.UnitPrice.ToString("C")</td>
+                                                    <td class="refund-amount">$0.00</td>
+                                                </tr>
+                                            }
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Return Details -->
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label asp-for="Reason" class="form-label">Reason for Return *</label>
+                                <select asp-for="Reason" class="form-select" required>
+                                    <option value="">Select Reason</option>
+                                    <option value="Customer Changed Mind">Customer Changed Mind</option>
+                                    <option value="Wrong Product">Wrong Product</option>
+                                    <option value="Damaged Product">Damaged Product</option>
+                                    <option value="Expired Product">Expired Product</option>
+                                    <option value="Allergic Reaction">Allergic Reaction</option>
+                                    <option value="Prescription Cancelled">Prescription Cancelled</option>
+                                    <option value="Other">Other (Specify Below)</option>
+                                </select>
+                                <span asp-validation-for="Reason" class="text-danger"></span>
+                            </div>
+                            
+                            <div class="mb-3" id="otherReasonDiv" style="display: none;">
+                                <label class="form-label">Other Reason Details</label>
+                                <textarea class="form-control" id="otherReason" rows="2"></textarea>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label asp-for="RefundMethod" class="form-label">Refund Method *</label>
+                                <select asp-for="RefundMethod" class="form-select" required>
+                                    <option value="">Select Method</option>
+                                    <option value="Cash">Cash</option>
+                                    <option value="Card Refund">Card Refund</option>
+                                    <option value="Store Credit">Store Credit</option>
+                                    <option value="Bank Transfer">Bank Transfer</option>
+                                </select>
+                                <span asp-validation-for="RefundMethod" class="text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Return Summary -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5><i class="bi bi-calculator"></i> Return Summary</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <table class="table table-sm">
+                                        <tr>
+                                            <th>Items to Return:</th>
+                                            <td id="totalItems">0</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Subtotal Refund:</th>
+                                            <td id="subtotalRefund">$0.00</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Tax Refund:</th>
+                                            <td id="taxRefund">$0.00</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                                <div class="col-md-6">
+                                    <table class="table table-sm">
+                                        <tr class="table-warning">
+                                            <th><strong>Total Refund:</strong></th>
+                                            <td><strong id="totalRefund">$0.00</strong></td>
+                                        </tr>
+                                    </table>
+                                    <input type="hidden" asp-for="RefundAmount" id="refundAmountInput" value="0" />
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label asp-for="Notes" class="form-label">Return Notes</label>
+                                <textarea asp-for="Notes" class="form-control" rows="3" 
+                                          placeholder="Additional notes about this return..."></textarea>
+                                <span asp-validation-for="Notes" class="text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Warning -->
+                    <div class="alert alert-danger mb-4">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        <strong>Important:</strong> 
+                        <ul class="mb-0">
+                            <li>Once processed, this return cannot be undone</li>
+                            <li>Returned items will be added back to inventory</li>
+                            <li>A refund receipt will be generated</li>
+                            <li>Prescription medications may have special return restrictions</li>
+                        </ul>
+                    </div>
+                    
+                    <!-- Action Buttons -->
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="d-flex justify-content-between">
+                                <a asp-action="Details" asp-route-id="@sale?.Id" class="btn btn-outline-secondary">
+                                    <i class="bi bi-arrow-left"></i> Cancel
+                                </a>
+                                <button type="submit" class="btn btn-warning">
+                                    <i class="bi bi-check-circle"></i> Process Return
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Toggle other reason field
+        $('#Reason').change(function() {
+            if ($(this).val() === 'Other') {
+                $('#otherReasonDiv').show();
+            } else {
+                $('#otherReasonDiv').hide();
+            }
+        });
+        
+        function calculateRefund() {
+            let totalItems = 0;
+            let subtotalRefund = 0;
+            
+            // Calculate refund for each item
+            $('.return-quantity').each(function() {
+                const quantity = parseInt($(this).val()) || 0;
+                const unitPrice = parseFloat($(this).data('unitprice')) || 0;
+                const refundAmount = quantity * unitPrice;
+                
+                // Update refund amount cell
+                $(this).closest('tr').find('.refund-amount').text('$' + refundAmount.toFixed(2));
+                
+                totalItems += quantity;
+                subtotalRefund += refundAmount;
+            });
+            
+            // Calculate tax (5%)
+            const taxRefund = subtotalRefund * 0.05;
+            const totalRefund = subtotalRefund + taxRefund;
+            
+            // Update summary
+            $('#totalItems').text(totalItems);
+            $('#subtotalRefund').text('$' + subtotalRefund.toFixed(2));
+            $('#taxRefund').text('$' + taxRefund.toFixed(2));
+            $('#totalRefund').text('$' + totalRefund.toFixed(2));
+            $('#refundAmountInput').val(totalRefund);
+        }
+        
+        // Form validation
+        $('#returnForm').on('submit', function(e) {
+            const totalRefund = parseFloat($('#refundAmountInput').val()) || 0;
+            if (totalRefund <= 0) {
+                e.preventDefault();
+                alert('Please select at least one item to return.');
+                return false;
+            }
+            
+            if (!confirm('Are you sure you want to process this return? This action cannot be undone.')) {
+                e.preventDefault();
+                return false;
+            }
+            
+            // Add return items to form
+            const returnItems = [];
+            $('.return-quantity').each(function() {
+                const quantity = parseInt($(this).val()) || 0;
+                const itemId = $(this).data('itemid');
+                
+                if (quantity > 0) {
+                    returnItems.push({
+                        SaleItemId: itemId,
+                        QuantityReturned: quantity
+                    });
+                }
+            });
+            
+            // Create hidden inputs for return items
+            returnItems.forEach((item, index) => {
+                const prefix = `ReturnItems[${index}].`;
+                addFormField(this, `${prefix}SaleItemId`, item.SaleItemId);
+                addFormField(this, `${prefix}QuantityReturned`, item.QuantityReturned);
+            });
+            
+            return true;
+        });
+        
+        function addFormField(form, name, value) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            form.appendChild(input);
+        }
+        
+        // Initialize
+        $(document).ready(function() {
+            calculateRefund();
+        });
+    </script>
+}

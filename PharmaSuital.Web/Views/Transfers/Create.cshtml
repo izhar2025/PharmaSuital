@@ -1,0 +1,834 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 2. TRANSFERS CREATE VIEW (Transfers/Create.cshtml) -->
+@model StockTransfer
+@{
+    ViewData["Title"] = "Create Stock Transfer";
+    var products = ViewBag.Products as IEnumerable<Product>;
+    var locations = ViewBag.Locations as IEnumerable<Location>;
+    var fromLocationId = Context.Request.Query["fromLocationId"];
+    var productId = Context.Request.Query["productId"];
+}
+
+<div class="row">
+    <div class="col-md-8 offset-md-2">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4><i class="bi bi-arrow-left-right"></i> Create Stock Transfer</h4>
+            </div>
+            <div class="card-body">
+                <form asp-action="Create" method="post" id="transferForm">
+                    @Html.AntiForgeryToken()
+
+                    <div class="alert alert-info mb-4">
+                        <i class="bi bi-info-circle"></i>
+                        Create a request to transfer stock between locations.
+                        Transfers require approval from store managers.
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label asp-for="ProductId" class="form-label">Product *</label>
+                                <select asp-for="ProductId" id="productSelect" class="form-select" required
+                                        onchange="loadProductDetails()">
+                                    <option value="">Select Product</option>
+                                    @foreach (var product in products)
+                                    {
+                                        <option value="@product.Id"
+                                                data-stock="@(product.Stocks?.Sum(s => s.Quantity) ?? 0)"
+                                                selected="@(product.Id.ToString() == productId)">
+                                            @product.Name (@product.SKU)
+                                        </option>
+                                    }
+                                </select>
+                                <span asp-validation-for="ProductId" class="text-danger"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Product Details</label>
+                                <div class="card bg-light">
+                                    <div class="card-body" id="productDetails">
+                                        <div class="text-center text-muted py-3">
+                                            <i class="bi bi-capsule" style="font-size: 2rem;"></i>
+                                            <p class="mt-2 mb-0">Select a product to view details</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label asp-for="FromLocationId" class="form-label">From Location *</label>
+                                <select asp-for="FromLocationId" id="fromLocationSelect" class="form-select" required
+                                        onchange="loadAvailableStock()">
+                                    <option value="">Select Source Location</option>
+                                    @foreach (var location in locations.Where(l => l.Type == "Warehouse" || l.Type == "Store"))
+                                    {
+                                        <option value="@location.Id"
+                                                selected="@(location.Id.ToString() == fromLocationId)">
+                                            @location.Name (@location.Type)
+                                        </option>
+                                    }
+                                </select>
+                                <span asp-validation-for="FromLocationId" class="text-danger"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="ToLocationId" class="form-label">To Location *</label>
+                                <select asp-for="ToLocationId" id="toLocationSelect" class="form-select" required
+                                        onchange="validateLocations()">
+                                    <option value="">Select Destination Location</option>
+                                    @foreach (var location in locations.Where(l => l.Type == "Warehouse" || l.Type == "Store"))
+                                    {
+                                        <option value="@location.Id">@location.Name (@location.Type)</option>
+                                    }
+                                </select>
+                                <span asp-validation-for="ToLocationId" class="text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Stock Information -->
+                    <div class="row mb-4">
+                        <div class="col-md-4">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="bi bi-box-arrow-down"></i> Source Stock</h6>
+                                </div>
+                                <div class="card-body text-center">
+                                    <h3 id="availableStock">0</h3>
+                                    <small class="text-muted">Available units</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="bi bi-arrow-left-right"></i> Transfer Details</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <label asp-for="Quantity" class="form-label">Quantity *</label>
+                                        <input asp-for="Quantity" id="quantityInput" class="form-control"
+                                               type="number" min="1" value="1" required
+                                               onchange="validateQuantity()">
+                                        <span asp-validation-for="Quantity" class="text-danger"></span>
+                                        <small class="form-text text-muted" id="quantityHelp">
+                                            Enter quantity to transfer
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="bi bi-box-arrow-in-up"></i> Destination</h6>
+                                </div>
+                                <div class="card-body text-center">
+                                    <h3 id="destinationStock">0</h3>
+                                    <small class="text-muted">Current stock at destination</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Transfer Info -->
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="mb-3">
+                                <label asp-for="Reason" class="form-label">Reason for Transfer *</label>
+                                <select asp-for="Reason" id="reasonSelect" class="form-select" required
+                                        onchange="toggleCustomReason()">
+                                    <option value="">Select Reason</option>
+                                    <option value="low_stock">Low Stock at Destination</option>
+                                    <option value="excess_stock">Excess Stock at Source</option>
+                                    <option value="customer_demand">Customer Demand</option>
+                                    <option value="expiry_management">Expiry Date Management</option>
+                                    <option value="seasonal_demand">Seasonal Demand</option>
+                                    <option value="other">Other (Specify Below)</option>
+                                </select>
+                                <span asp-validation-for="Reason" class="text-danger"></span>
+                            </div>
+
+                            <div class="mb-3" id="customReasonDiv" style="display: none;">
+                                <label class="form-label">Custom Reason *</label>
+                                <input type="text" id="customReason" class="form-control"
+                                       placeholder="Please specify the reason...">
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Notes" class="form-label">Additional Notes</label>
+                                <textarea asp-for="Notes" class="form-control" rows="3"
+                                          placeholder="Any additional information about this transfer..."></textarea>
+                                <span asp-validation-for="Notes" class="text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Transfer Preview -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h6><i class="bi bi-eye"></i> Transfer Preview</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row text-center">
+                                <div class="col-md-4">
+                                    <div class="transfer-step">
+                                        <div class="step-circle bg-primary">
+                                            <i class="bi bi-box"></i>
+                                        </div>
+                                        <h6 class="mt-2" id="previewFromLocation">Source</h6>
+                                        <small class="text-muted">From</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="transfer-step">
+                                        <div class="step-circle bg-warning">
+                                            <i class="bi bi-arrow-left-right"></i>
+                                        </div>
+                                        <h6 class="mt-2" id="previewQuantity">0 units</h6>
+                                        <small class="text-muted">Transfer</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="transfer-step">
+                                        <div class="step-circle bg-success">
+                                            <i class="bi bi-shop"></i>
+                                        </div>
+                                        <h6 class="mt-2" id="previewToLocation">Destination</h6>
+                                        <small class="text-muted">To</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="alert" id="previewAlert">
+                                <i class="bi bi-info-circle"></i>
+                                <span id="previewMessage">Complete the form to see transfer preview</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="d-flex justify-content-between">
+                                <a asp-action="Index" class="btn btn-outline-secondary">
+                                    <i class="bi bi-arrow-left"></i> Back to Transfers
+                                </a>
+                                <button type="submit" class="btn btn-primary" id="submitBtn">
+                                    <i class="bi bi-send-check"></i> Submit Transfer Request
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Stock Transfer Create Page - JavaScript with API Integration
+        let stockData = {};
+        // ============================================================================
+        // FIXED BASE URL CONSTRUCTION FOR STOCK TRANSFER
+        // ============================================================================
+
+        // Get the correct base URL
+        function getBaseUrl() {
+            const origin = window.location.origin;
+            const pathname = window.location.pathname;
+
+            // If we're at the root, return origin
+            if (pathname === '/' || pathname === '') {
+                return origin + '/';
+            }
+
+            // Split the path
+            const segments = pathname.split('/').filter(segment => segment);
+
+            // Common patterns to identify application root
+            if (segments.length > 0) {
+                // If first segment is a common controller name, we're at root
+                const controllerNames = ['Sales', 'Transfers', 'Products', 'Stock', 'Inventory', 'Admin'];
+                const isController = controllerNames.some(name =>
+                    segments[0].toLowerCase() === name.toLowerCase()
+                );
+
+                if (isController) {
+                    // We're at root level (development)
+                    return origin + '/';
+                } else {
+                    // First segment is likely application name (IIS)
+                    return origin + '/' + segments[0] + '/';
+                }
+            }
+
+            return origin + '/';
+        }
+
+        // Use the fixed base URL
+        const baseUrl = getBaseUrl();
+        console.log('Base URL (Transfer):', baseUrl);
+
+        // ============================================================================
+        // LOAD PRODUCT DETAILS FROM API
+        // ============================================================================
+        function loadProductDetails() {
+            const productId = $('#productSelect').val();
+
+            if (!productId) {
+                resetProductDetails();
+                return;
+            }
+
+            // Show loading state
+            $('#productDetails').html(`
+                <div class="text-center py-3">
+                    <div class="spinner-border spinner-border-sm text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 mb-0 text-muted">Loading product details...</p>
+                </div>
+            `);
+
+        let url = baseUrl + 'api/Api/GetProductDetails/' + productId;
+                     console.log(url);
+             $.ajax({
+                url: url,
+                method: 'GET',
+                success: function(data) {
+                    stockData = data;
+                    displayProductDetails(data);
+
+                    // Load available stock if location is selected
+                    if ($('#fromLocationSelect').val()) {
+                        loadAvailableStock();
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('Failed to load product details:', error);
+                    $('#productDetails').html(`
+                        <div class="alert alert-danger">
+                            <i class="bi bi-exclamation-triangle"></i> Failed to load product details
+                        </div>
+                    `);
+                }
+            });
+        }
+
+        function displayProductDetails(data) {
+            $('#productDetails').html(`
+                <div class="row">
+                    <div class="col-6">
+                        <small class="text-muted">SKU</small>
+                        <p class="fw-bold mb-1">${data.sku}</p>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">Category</small>
+                        <p class="mb-1">${data.category}</p>
+                    </div>
+                </div>
+                <div class="row mt-2">
+                    <div class="col-6">
+                        <small class="text-muted">Brand</small>
+                        <p class="mb-1">${data.brand || 'N/A'}</p>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">Generic Name</small>
+                        <p class="mb-1">${data.genericName || 'N/A'}</p>
+                    </div>
+                </div>
+                <div class="row mt-2">
+                    <div class="col-6">
+                        <small class="text-muted">Selling Price</small>
+                        <p class="fw-bold text-success mb-1">$${parseFloat(data.sellingPrice).toFixed(2)}</p>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">Cost Price</small>
+                        <p class="mb-1">$${parseFloat(data.costPrice).toFixed(2)}</p>
+                    </div>
+                </div>
+                <hr class="my-2">
+                <div class="text-center">
+                    <small class="text-muted">Total Stock Across All Locations</small>
+                    <h4 class="fw-bold text-primary">${data.totalStock} units</h4>
+                </div>
+                ${data.totalStock === 0 ? '<div class="alert alert-warning mt-2 mb-0"><small><i class="bi bi-exclamation-triangle"></i> This product is out of stock</small></div>' : ''}
+            `);
+
+            updatePreview();
+        }
+
+        function resetProductDetails() {
+            $('#productDetails').html(`
+                <div class="text-center text-muted py-3">
+                    <i class="bi bi-capsule" style="font-size: 2rem;"></i>
+                    <p class="mt-2 mb-0">Select a product to view details</p>
+                </div>
+            `);
+            $('#availableStock').text('0');
+            $('#destinationStock').text('0');
+        }
+                function resetFormState() {
+            $('#availableStock').text('0');
+            $('#destinationStock').text('0');
+            $('#quantityInput').val('1');
+            $('#previewFromLocation').text('Source');
+            $('#previewToLocation').text('Destination');
+            $('#previewQuantity').text('0 units');
+            $('#submitBtn').prop('disabled', true);
+        }
+        // ============================================================================
+        // LOAD AVAILABLE STOCK AT SOURCE LOCATION
+        // ============================================================================
+        function loadAvailableStock() {
+            const productId = $('#productSelect').val();
+            const locationId = $('#fromLocationSelect').val();
+
+            if (!productId || !locationId) {
+                $('#availableStock').text('0');
+                return;
+            }
+
+            // Show loading
+            $('#availableStock').html('<div class="spinner-border spinner-border-sm" role="status"></div>');
+
+            let url = baseUrl + 'api/Api/GetProductStock';
+            console.log('Loading source stock from:', url);
+
+            $.ajax({
+                url: url,
+                method: 'GET',
+                data: {
+                    productId: productId,
+                    locationId: locationId
+                },
+                success: function(data) {
+                    const availableStock = data.quantity || 0;
+                    $('#availableStock').text(availableStock);
+                    $('#quantityInput').attr('max', availableStock);
+
+                    // Update preview
+                    const selectedLocation = $('#fromLocationSelect option:selected').text();
+                    $('#previewFromLocation').text(selectedLocation);
+
+                    // Call validateQuantity to update the validation
+                    validateQuantity();
+                    updatePreview();
+                },
+                error: function(xhr, status, error) {
+                    console.error('Failed to load source stock:', error);
+                    $('#availableStock').text('0');
+                }
+            });
+        }        // ============================================================================
+        // LOAD STOCK AT DESTINATION LOCATION
+        // ============================================================================
+        function loadDestinationStock() {
+            const productId = $('#productSelect').val();
+            const locationId = $('#toLocationSelect').val();
+
+            if (!productId || !locationId) {
+                $('#destinationStock').text('0');
+                return;
+            }
+
+            // Show loading
+            $('#destinationStock').html('<div class="spinner-border spinner-border-sm" role="status"></div>');
+
+            let url = baseUrl + 'api/Api/GetProductStock';
+            console.log('Loading destination stock from:', url);
+
+            $.ajax({
+                url: url,
+                method: 'GET',
+                data: {
+                    productId: productId,
+                    locationId: locationId
+                },
+                success: function(data) {
+                    const destinationStock = data.quantity || 0;
+                    $('#destinationStock').text(destinationStock);
+                    updatePreview();
+                },
+                error: function(xhr, status, error) {
+                    console.error('Failed to load destination stock:', error);
+                    $('#destinationStock').text('0');
+                }
+            });
+        }
+        // ============================================================================
+        // VALIDATION FUNCTIONS
+        // ============================================================================
+        function validateLocations() {
+            const fromLocation = $('#fromLocationSelect').val();
+            const toLocation = $('#toLocationSelect').val();
+
+            if (fromLocation && toLocation && fromLocation === toLocation) {
+                $('#toLocationSelect').addClass('is-invalid');
+                $('#submitBtn').prop('disabled', true);
+                showAlert('danger', 'Source and destination locations cannot be the same.');
+                return false;
+            } else {
+                $('#toLocationSelect').removeClass('is-invalid');
+
+                // If both locations are selected and different, load destination stock
+                if (fromLocation && toLocation && fromLocation !== toLocation) {
+                    loadDestinationStock();
+                    $('#submitBtn').prop('disabled', false);
+                }
+
+                return true;
+            }
+        }        function validateQuantity() {
+            const available = parseInt($('#availableStock').text()) || 0;
+            const quantity = parseInt($('#quantityInput').val()) || 0;
+
+            if (quantity <= 0) {
+                $('#quantityInput').addClass('is-invalid');
+                $('#quantityHelp').html('<span class="text-danger">Quantity must be greater than 0</span>');
+                $('#submitBtn').prop('disabled', true);
+                return false;
+            } else if (quantity > available) {
+                $('#quantityInput').addClass('is-invalid');
+                $('#quantityHelp').html(`<span class="text-danger">Cannot exceed available stock (${available} units)</span>`);
+                $('#submitBtn').prop('disabled', true);
+                return false;
+            } else {
+                $('#quantityInput').removeClass('is-invalid');
+                $('#quantityHelp').html(`<span class="text-success"><i class="bi bi-check-circle"></i> Valid quantity (max: ${available} units)</span>`);
+
+                // Update preview
+                $('#previewQuantity').text(`${quantity} units`);
+
+                // Enable submit if locations are valid
+                if (validateLocations() || ($('#fromLocationSelect').val() && $('#toLocationSelect').val() && $('#fromLocationSelect').val() !== $('#toLocationSelect').val())) {
+                    $('#submitBtn').prop('disabled', false);
+                }
+
+                updatePreview();
+                return true;
+            }
+        }
+
+        // ============================================================================
+        // CUSTOM REASON TOGGLE
+        // ============================================================================
+        function toggleCustomReason() {
+            const reason = $('#reasonSelect').val();
+
+            if (reason === 'other') {
+                $('#customReasonDiv').slideDown();
+                $('#customReason').attr('required', true);
+            } else {
+                $('#customReasonDiv').slideUp();
+                $('#customReason').removeAttr('required').val('');
+            }
+        }
+
+        // ============================================================================
+        // UPDATE TRANSFER PREVIEW
+        // ============================================================================
+        function updatePreview() {
+            const productId = $('#productSelect').val();
+            const productText = $('#productSelect option:selected').text() || 'Select product';
+            const fromLocationId = $('#fromLocationSelect').val();
+            const fromLocation = $('#fromLocationSelect option:selected').text() || 'Select source';
+            const toLocationId = $('#toLocationSelect').val();
+            const toLocation = $('#toLocationSelect option:selected').text() || 'Select destination';
+            const quantity = parseInt($('#quantityInput').val()) || 0;
+            const available = parseInt($('#availableStock').text()) || 0;
+            const destination = parseInt($('#destinationStock').text()) || 0;
+
+            const previewAlert = $('#previewAlert');
+            const previewMessage = $('#previewMessage');
+
+            // Update location previews
+            $('#previewFromLocation').text(fromLocation);
+            $('#previewToLocation').text(toLocation);
+            $('#previewQuantity').text(`${quantity} units`);
+
+            // Check if form is incomplete
+            if (!productId) {
+                previewAlert.removeClass().addClass('alert alert-info');
+                previewMessage.html('<i class="bi bi-info-circle"></i> Select a product to begin transfer');
+                return;
+            }
+
+            if (!fromLocationId) {
+                previewAlert.removeClass().addClass('alert alert-info');
+                previewMessage.html('<i class="bi bi-info-circle"></i> Select a source location');
+                return;
+            }
+
+            if (!toLocationId) {
+                previewAlert.removeClass().addClass('alert alert-info');
+                previewMessage.html('<i class="bi bi-info-circle"></i> Select a destination location');
+                return;
+            }
+
+            if (quantity === 0) {
+                previewAlert.removeClass().addClass('alert alert-info');
+                previewMessage.html('<i class="bi bi-info-circle"></i> Enter a quantity to transfer');
+                return;
+            }
+
+            // Check if locations are the same
+            if (fromLocationId === toLocationId) {
+                previewAlert.removeClass().addClass('alert alert-danger');
+                previewMessage.html(
+                    '<i class="bi bi-exclamation-triangle"></i> <strong>Invalid:</strong> Source and destination locations cannot be the same.'
+                );
+                return;
+            }
+
+            // Check stock availability
+            if (quantity > available) {
+                previewAlert.removeClass().addClass('alert alert-danger');
+                previewMessage.html(
+                    `<i class="bi bi-exclamation-triangle"></i> <strong>Insufficient stock!</strong> Available: ${available} units, Requested: ${quantity} units`
+                );
+                return;
+            }
+
+            // Success preview
+            const productName = productText.split('(')[0].trim();
+            const afterTransfer = available - quantity;
+            const destinationAfter = destination + quantity;
+
+            previewAlert.removeClass().addClass('alert alert-success');
+            previewMessage.html(`
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <strong><i class="bi bi-check-circle"></i> Ready to submit:</strong>
+                        Transfer ${quantity} units of <strong>${productName}</strong>
+                        from <strong>${fromLocation}</strong> to <strong>${toLocation}</strong>
+                    </div>
+                    <div class="col-md-4 text-end">
+                        <small class="text-muted">
+                            Source after: <strong>${afterTransfer}</strong> |
+                            Destination after: <strong>${destinationAfter}</strong>
+                        </small>
+                    </div>
+                </div>
+            `);
+        }
+        // ============================================================================
+        // FORM SUBMISSION
+        // ============================================================================
+        $('#transferForm').on('submit', function(e) {
+            e.preventDefault();
+
+            // Final validation
+            if (!validateLocations()) {
+                showAlert('danger', 'Please select different source and destination locations.');
+                return false;
+            }
+
+            if (!validateQuantity()) {
+                showAlert('danger', 'Please enter a valid quantity.');
+                return false;
+            }
+
+            // Handle custom reason
+            const reason = $('#reasonSelect').val();
+            if (reason === 'other') {
+                const customReason = $('#customReason').val().trim();
+                if (!customReason) {
+                    showAlert('warning', 'Please specify the custom reason for transfer.');
+                    $('#customReason').focus();
+                    return false;
+                }
+                // Update the Reason field with custom text
+                $('#reasonSelect').append(`<option value="${customReason}" selected>${customReason}</option>`);
+            }
+
+            // Confirm submission
+            const productName = $('#productSelect option:selected').text().split('(')[0].trim();
+            const quantity = $('#quantityInput').val();
+            const fromLoc = $('#fromLocationSelect option:selected').text();
+            const toLoc = $('#toLocationSelect option:selected').text();
+
+            const confirmMsg = `Are you sure you want to submit this transfer request?\n\n` +
+                              `Product: ${productName}\n` +
+                              `Quantity: ${quantity} units\n` +
+                              `From: ${fromLoc}\n` +
+                              `To: ${toLoc}\n\n` +
+                              `This will require approval from a store manager.`;
+
+            if (confirm(confirmMsg)) {
+                // Show loading
+                $('#loadingSpinner').css('display', 'flex');
+                $('#submitBtn').prop('disabled', true).html('<i class="bi bi-hourglass-split"></i> Submitting...');
+
+                // Submit form
+                this.submit();
+            }
+
+            return false;
+        });
+
+        // ============================================================================
+        // UTILITY FUNCTIONS
+        // ============================================================================
+        function showAlert(type, message) {
+            const alertClass = `alert-${type}`;
+            const icon = type === 'danger' ? 'exclamation-triangle' :
+                         type === 'success' ? 'check-circle' :
+                         type === 'warning' ? 'exclamation-circle' : 'info-circle';
+
+            const alertHtml = `
+                <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+                    <i class="bi bi-${icon}"></i> ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+
+            $('.card-body').prepend(alertHtml);
+
+            // Auto-dismiss after 5 seconds
+            setTimeout(() => {
+                $('.alert').fadeOut('slow', function() {
+                    $(this).remove();
+                });
+            }, 5000);
+        }
+
+        // ============================================================================
+        // EVENT LISTENERS
+        // ============================================================================
+        $(document).ready(function() {
+            // Product selection
+            $('#productSelect').on('change', function() {
+                loadProductDetails();
+                // When product changes, reload stock for both locations if selected
+                if ($('#fromLocationSelect').val()) {
+                    loadAvailableStock();
+                }
+                if ($('#toLocationSelect').val()) {
+                    loadDestinationStock();
+                }
+            });
+
+            // Location selection
+            $('#fromLocationSelect').on('change', function() {
+                loadAvailableStock();
+                validateLocations();
+                updatePreview();
+            });
+
+            $('#toLocationSelect').on('change', function() {
+                loadDestinationStock();
+                validateLocations();
+                updatePreview();
+            });
+
+            // Quantity input - update preview on any change
+            $('#quantityInput').on('input change keyup', function() {
+                validateQuantity();
+                updatePreview();
+            });
+
+            // Reason selection
+            $('#reasonSelect').on('change', toggleCustomReason);
+
+            // Pre-load if URL parameters exist
+            const urlParams = new URLSearchParams(window.location.search);
+            const productId = urlParams.get('productId');
+            const fromLocationId = urlParams.get('fromLocationId');
+
+            if (productId) {
+                $('#productSelect').val(productId).trigger('change');
+            }
+
+            if (fromLocationId) {
+                $('#fromLocationSelect').val(fromLocationId).trigger('change');
+            }
+
+            // Initialize preview
+            updatePreview();
+        });
+        // ============================================================================
+        // KEYBOARD SHORTCUTS
+        // ============================================================================
+        $(document).keydown(function(e) {
+            // Ctrl + Enter - Submit form
+            if (e.ctrlKey && e.keyCode === 13) {
+                e.preventDefault();
+                $('#transferForm').submit();
+            }
+
+            // ESC - Clear form
+            if (e.keyCode === 27) {
+                if (confirm('Clear the form?')) {
+                    $('#transferForm')[0].reset();
+                    resetProductDetails();
+                    updatePreview();
+                }
+            }
+        });
+
+        // ============================================================================
+        // REAL-TIME STOCK UPDATES (Optional - WebSocket/SignalR)
+        // ============================================================================
+        // If you implement real-time updates, add here
+        function refreshStockLevels() {
+            if ($('#productSelect').val() && $('#fromLocationSelect').val()) {
+                loadAvailableStock();
+            }
+            if ($('#productSelect').val() && $('#toLocationSelect').val()) {
+                loadDestinationStock();
+            }
+        }
+
+        // Auto-refresh every 30 seconds (optional)
+        // setInterval(refreshStockLevels, 30000);
+    </script>
+
+    <style>
+        .transfer-step {
+            padding: 1rem;
+        }
+
+        .step-circle {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+            color: white;
+            font-size: 1.5rem;
+        }
+
+        .timeline {
+            position: relative;
+            padding-left: 30px;
+        }
+
+        .timeline-item {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .timeline-marker {
+            position: absolute;
+            left: -30px;
+            top: 0;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+        }
+
+        .timeline-content {
+            padding-left: 20px;
+        }
+    </style>
+}

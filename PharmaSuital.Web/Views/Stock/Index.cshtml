@@ -1,0 +1,567 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 1. STOCK INDEX VIEW (Stock/Index.cshtml) -->
+@model IEnumerable<Stock>
+@{
+    ViewData["Title"] = "Stock Management";
+    var selectedLocationId = ViewBag.SelectedLocationId as int?;
+    var locations = ViewBag.Locations as IEnumerable<Location>;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1><i class="bi bi-box-seam"></i> Stock Management</h1>
+        <p class="text-muted">Manage inventory across all locations</p>
+    </div>
+    <div>
+        <a asp-action="Adjust" class="btn btn-primary">
+            <i class="bi bi-plus-slash-minus"></i> Adjust Stock
+        </a>
+    </div>
+</div>
+
+<!-- Location Filter -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-10">
+                <label class="form-label">Filter by Location</label>
+                <select name="locationId" class="form-select" onchange="this.form.submit()">
+                    <option value="">All Locations</option>
+                    @foreach (var location in locations)
+                    {
+                        <option value="@location.Id" selected="@(selectedLocationId == location.Id)">
+                            @location.Name (@location.Type)
+                        </option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                @if (selectedLocationId.HasValue)
+                {
+                    <a asp-action="Index" class="btn btn-outline-secondary w-100">
+                        <i class="bi bi-x-circle"></i> Clear Filter
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Stock Summary Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Total Products</h5>
+                        <h2 class="mb-0">@Model.GroupBy(s => s.ProductId).Count()</h2>
+                    </div>
+                    <i class="bi bi-capsule" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Total Units</h5>
+                        <h2 class="mb-0">@Model.Sum(s => s.Quantity)</h2>
+                    </div>
+                    <i class="bi bi-box-fill" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Low Stock Items</h5>
+                        <h2 class="mb-0">
+                            @Model.Count(s => {
+                            var reorderLevel = s.Product?.ReorderLevel ?? 0;
+                            return s.Quantity <= reorderLevel && s.Quantity > 0;
+                                                        })
+                        </h2>
+                    </div>
+                    <i class="bi bi-exclamation-triangle" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-danger">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Out of Stock</h5>
+                        <h2 class="mb-0">@Model.Count(s => s.Quantity == 0)</h2>
+                    </div>
+                    <i class="bi bi-box" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stock Table -->
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Location</th>
+                        <th>Batch</th>
+                        <th>Quantity</th>
+                        <th>Status</th>
+                        <th>Last Updated</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var stock in Model.OrderBy(s => s.Product.Name))
+                    {
+                        var isLowStock = stock.Quantity <= (stock.Product?.ReorderLevel ?? 0) && stock.Quantity > 0;
+                        var isCritical = stock.Quantity <= (stock.Product?.SafetyStock ?? 0);
+                        var isOutOfStock = stock.Quantity == 0;
+
+                        <tr>
+                            <td>
+                                <div>
+                                    <strong>@stock.Product?.Name</strong><br>
+                                    <small class="text-muted">
+                                        SKU: @stock.Product?.SKU
+                                        @if (stock.Product?.GenericName != null)
+                                        {
+                                            <br>
+                                            @stock.Product?.GenericName
+                                        }
+                                    </small>
+                                </div>
+                            </td>
+                            <td>
+                                <div>
+                                    <strong>@stock.Location?.Name</strong><br>
+                                    <span class="badge bg-@(stock.Location?.Type == "Warehouse" ? "info" : "primary")">
+                                        @stock.Location?.Type
+                                    </span>
+                                </div>
+                            </td>
+                            <td>
+                                @if (stock.Batch != null)
+                                {
+                                    <div>
+                                        <small>@stock.Batch.BatchNumber</small><br>
+                                        <small class="text-muted">
+                                            Exp: @stock.Batch.ExpiryDate.ToString("MMM yyyy")
+                                        </small>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">No batch</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="progress flex-grow-1" style="height: 8px;">
+                                        @{
+                                            var maxLevel = (stock.Product?.ReorderLevel ?? 0) * 3;
+                                            var percentage = stock.Quantity > 0 ?
+                                            Math.Min((stock.Quantity * 100) / Math.Max(maxLevel, 1), 100) : 0;
+                                            var progressClass = isOutOfStock ? "bg-danger" :
+                                            isCritical ? "bg-danger" :
+                                            isLowStock ? "bg-warning" : "bg-success";
+                                        }
+                                        <div class="progress-bar @progressClass"
+                                             style="width: @percentage%"
+                                             title="@stock.Quantity units"></div>
+                                    </div>
+                                    <span class="ms-2 fw-bold">@stock.Quantity</span>
+                                </div>
+                            </td>
+                            <td>
+                                @if (isOutOfStock)
+                                {
+                                    <span class="badge bg-danger">Out of Stock</span>
+                                }
+                                else if (isCritical)
+                                {
+                                    <span class="badge bg-danger">Critical</span>
+                                }
+                                else if (isLowStock)
+                                {
+                                    <span class="badge bg-warning">Low Stock</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">Good</span>
+                                }
+                            </td>
+                            <td>
+                                <small class="text-muted">
+                                    @stock.LastUpdated.ToString("MMM dd, yyyy")<br>
+                                    @stock.LastUpdated.ToString("hh:mm tt")
+                                </small>
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a asp-controller="Products" asp-action="Details"
+                                       asp-route-id="@stock.ProductId" class="btn btn-outline-primary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <button class="btn btn-outline-warning"
+                                            onclick="adjustStock(@stock.ProductId, @stock.LocationId)">
+                                        <i class="bi bi-pencil"></i> Adjust
+                                    </button>
+                                    <button class="btn btn-outline-success"
+                                            onclick="transferStock(@stock.ProductId, @stock.LocationId)">
+                                        <i class="bi bi-arrow-left-right"></i> Transfer
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-5">
+                                <div class="text-muted">
+                                    <i class="bi bi-box-seam" style="font-size: 3rem;"></i>
+                                    <h5 class="mt-3">No stock records found</h5>
+                                    <p>Start by adding products to locations</p>
+                                    <a asp-action="Adjust" class="btn btn-primary">
+                                        <i class="bi bi-plus-slash-minus"></i> Add Stock
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mt-4">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h6><i class="bi bi-exclamation-triangle"></i> Quick Actions</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a asp-controller="Products" asp-action="LowStock" class="btn btn-outline-warning">
+                        <i class="bi bi-exclamation-triangle"></i> View Low Stock
+                    </a>
+                    <a asp-controller="Dashboard" asp-action="Alerts" class="btn btn-outline-danger">
+                        <i class="bi bi-bell"></i> View Stock Alerts
+                    </a>
+                    <a asp-controller="Reports" asp-action="Stock" class="btn btn-outline-info">
+                        <i class="bi bi-graph-up"></i> Stock Report
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h6><i class="bi bi-bar-chart"></i> Stock Analysis</h6>
+            </div>
+            <div class="card-body">
+                <canvas id="stockChart" height="100"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Adjust Stock Modal -->
+<div class="modal fade" id="adjustModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Adjust Stock</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="adjustForm" asp-action="Adjust" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="adjustProductId" name="productId">
+                    <input type="hidden" id="adjustLocationId" name="locationId">
+
+                    <div class="mb-3">
+                        <label class="form-label">Current Quantity</label>
+                        <input type="number" id="currentQuantity" class="form-control" readonly>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Adjustment Type</label>
+                        <select class="form-select" id="adjustmentType" onchange="updateAdjustmentUI()">
+                            <option value="add">Add Stock</option>
+                            <option value="remove">Remove Stock</option>
+                            <option value="set">Set Exact Quantity</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" id="quantityLabel">Quantity to Add</label>
+                        <input type="number" id="adjustQuantity" name="quantity" class="form-control"
+                               min="1" value="1" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Reason *</label>
+                        <textarea id="adjustReason" name="reason" class="form-control" rows="3"
+                                  placeholder="Explain the reason for this adjustment..." required></textarea>
+                    </div>
+
+                    <div class="alert alert-info" id="adjustmentPreview">
+                        New quantity will be: <span id="newQuantity">0</span>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="submitAdjustment()">
+                    <i class="bi bi-check-circle"></i> Apply Adjustment
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Transfer Stock Modal -->
+<div class="modal fade" id="transferModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Transfer Stock</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="transferForm">
+                    <div class="mb-3">
+                        <label class="form-label">From Location</label>
+                        <input type="text" id="fromLocation" class="form-control" readonly>
+                        <input type="hidden" id="transferFromLocationId">
+                        <input type="hidden" id="transferProductId">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Available Quantity</label>
+                        <input type="number" id="availableQuantity" class="form-control" readonly>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">To Location *</label>
+                        <select class="form-select" id="toLocationId" required>
+                            <option value="">Select destination location</option>
+                            @foreach (var location in locations)
+                            {
+                                <option value="@location.Id">@location.Name (@location.Type)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Quantity to Transfer *</label>
+                        <input type="number" id="transferQuantity" class="form-control"
+                               min="1" value="1" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Reason</label>
+                        <textarea id="transferReason" class="form-control" rows="2"
+                                  placeholder="Reason for transfer..."></textarea>
+                    </div>
+
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        Transfers require approval from store managers.
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="submitTransfer()">
+                    <i class="bi bi-arrow-left-right"></i> Request Transfer
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Stock Chart
+        const stockData = {
+            low: @Model.Count(s => s.Quantity <= (s.Product?.ReorderLevel ?? 0) && s.Quantity > 0),
+            critical: @Model.Count(s => s.Quantity <= (s.Product?.SafetyStock ?? 0) && s.Quantity > 0),
+            out: @Model.Count(s => s.Quantity == 0),
+            good: @Model.Count(s => s.Quantity > (s.Product?.ReorderLevel ?? 0))
+        };
+
+        const ctx = document.getElementById('stockChart').getContext('2d');
+        const stockChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Good Stock', 'Low Stock', 'Critical', 'Out of Stock'],
+                datasets: [{
+                    data: [stockData.good, stockData.low, stockData.critical, stockData.out],
+                    backgroundColor: [
+                        '#28a745',
+                        '#ffc107',
+                        '#dc3545',
+                        '#6c757d'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+
+        // Adjust Stock Functions
+        function adjustStock(productId, locationId) {
+            // Get current stock info (would typically make API call)
+            const stock = @Html.Raw(Json.Serialize(Model.FirstOrDefault()));
+            if (stock && stock.productId === productId && stock.locationId === locationId) {
+                $('#adjustProductId').val(productId);
+                $('#adjustLocationId').val(locationId);
+                $('#currentQuantity').val(stock.quantity);
+                updateAdjustmentPreview();
+                $('#adjustModal').modal('show');
+            }
+        }
+
+        function updateAdjustmentUI() {
+            const type = $('#adjustmentType').val();
+            const labelMap = {
+                'add': 'Quantity to Add',
+                'remove': 'Quantity to Remove',
+                'set': 'Set Quantity to'
+            };
+            $('#quantityLabel').text(labelMap[type]);
+            updateAdjustmentPreview();
+        }
+
+        function updateAdjustmentPreview() {
+            const current = parseInt($('#currentQuantity').val()) || 0;
+            const adjustment = parseInt($('#adjustQuantity').val()) || 0;
+            const type = $('#adjustmentType').val();
+
+            let newQuantity = current;
+            switch(type) {
+                case 'add':
+                    newQuantity = current + adjustment;
+                    break;
+                case 'remove':
+                    newQuantity = Math.max(0, current - adjustment);
+                    break;
+                case 'set':
+                    newQuantity = adjustment;
+                    break;
+            }
+
+            $('#newQuantity').text(newQuantity);
+
+            // Update color based on stock level
+            const preview = $('#adjustmentPreview');
+            preview.removeClass('alert-info alert-warning alert-danger');
+
+            if (newQuantity === 0) {
+                preview.addClass('alert-danger').html(
+                    '<i class="bi bi-exclamation-triangle"></i> New quantity will be: <strong>' + newQuantity + '</strong> (Out of Stock)'
+                );
+            } else if (newQuantity <= 10) {
+                preview.addClass('alert-danger').html(
+                    '<i class="bi bi-exclamation-triangle"></i> New quantity will be: <strong>' + newQuantity + '</strong> (Critical Stock)'
+                );
+            } else if (newQuantity <= 50) {
+                preview.addClass('alert-warning').html(
+                    '<i class="bi bi-exclamation-triangle"></i> New quantity will be: <strong>' + newQuantity + '</strong> (Low Stock)'
+                );
+            } else {
+                preview.addClass('alert-info').html(
+                    'New quantity will be: <strong>' + newQuantity + '</strong>'
+                );
+            }
+        }
+
+        $('#adjustQuantity').on('input', updateAdjustmentPreview);
+        $('#adjustmentType').on('change', updateAdjustmentPreview);
+
+        function submitAdjustment() {
+            if (!$('#adjustReason').val()) {
+                alert('Please provide a reason for the adjustment.');
+                return;
+            }
+
+            $('#adjustForm').submit();
+        }
+
+        // Transfer Stock Functions
+        function transferStock(productId, locationId) {
+            // Get current stock info (would typically make API call)
+            const stock = @Html.Raw(Json.Serialize(Model.FirstOrDefault()));
+            if (stock && stock.productId === productId && stock.locationId === locationId) {
+                $('#transferProductId').val(productId);
+                $('#transferFromLocationId').val(locationId);
+                $('#fromLocation').val(stock.location?.name);
+                $('#availableQuantity').val(stock.quantity);
+                $('#transferQuantity').attr('max', stock.quantity);
+                $('#transferModal').modal('show');
+            }
+        }
+
+        function submitTransfer() {
+            const quantity = parseInt($('#transferQuantity').val());
+            const available = parseInt($('#availableQuantity').val());
+            const toLocationId = $('#toLocationId').val();
+
+            if (!toLocationId) {
+                alert('Please select a destination location.');
+                return;
+            }
+
+            if (quantity > available) {
+                alert('Cannot transfer more than available stock!');
+                return;
+            }
+
+            if (quantity <= 0) {
+                alert('Transfer quantity must be greater than 0.');
+                return;
+            }
+
+            // Submit transfer request (would typically make API call)
+            alert('Transfer request submitted for approval.');
+            $('#transferModal').modal('hide');
+        }
+
+        // Auto-refresh stock data every 30 seconds
+        setInterval(() => {
+            // In a real app, this would fetch updated stock data via AJAX
+            console.log('Auto-refreshing stock data...');
+        }, 30000);
+    </script>
+}

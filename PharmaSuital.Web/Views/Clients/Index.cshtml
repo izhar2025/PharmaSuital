@@ -1,0 +1,406 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 1. CLIENTS INDEX VIEW (Clients/Index.cshtml) -->
+@model IEnumerable<Client>
+@{
+    ViewData["Title"] = "Clients Management";
+    var searchTerm = ViewBag.SearchTerm as string;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1><i class="bi bi-people"></i> Clients Management</h1>
+        <p class="text-muted">Manage customer profiles and purchase history</p>
+    </div>
+    <div>
+        <a asp-action="Create" class="btn btn-primary">
+            <i class="bi bi-person-plus"></i> Add Client
+        </a>
+    </div>
+</div>
+
+<!-- Search and Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-8">
+                <input type="text" name="searchTerm" class="form-control"
+                       placeholder="Search by name, phone, email..." value="@searchTerm">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-primary w-100">
+                    <i class="bi bi-search"></i> Search
+                </button>
+            </div>
+            <div class="col-md-2">
+                <a asp-action="Index" class="btn btn-outline-secondary w-100">
+                    <i class="bi bi-arrow-clockwise"></i> Clear
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Clients Statistics -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Total Clients</h5>
+                        <h2 class="mb-0">@Model.Count()</h2>
+                    </div>
+                    <i class="bi bi-people" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Active Clients</h5>
+                        <h2 class="mb-0">@Model.Count(c => c.IsActive)</h2>
+                    </div>
+                    <i class="bi bi-person-check" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-info">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">With Referrals</h5>
+                        <h2 class="mb-0">@Model.Count(c => c.Referrals != null && c.Referrals.Any())</h2>
+                    </div>
+                    <i class="bi bi-person-lines-fill" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Today's New</h5>
+                        <h2 class="mb-0">@Model.Count(c => c.CreatedAt.Date == DateTime.UtcNow.Date)</h2>
+                    </div>
+                    <i class="bi bi-person-plus" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Clients Table -->
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Client</th>
+                        <th>Contact</th>
+                        <th>Medical Info</th>
+                        <th>Referral</th>
+                        <th>Purchase History</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var client in Model.OrderBy(c => c.LastName))
+                    {
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="avatar-circle me-3">
+                                        <span class="initials">
+                                            @client.FirstName[0]@client.LastName[0]
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <strong>@client.FirstName @client.LastName</strong><br>
+                                        <small class="text-muted">
+                                            @if (client.DateOfBirth.HasValue)
+                                            {
+                                                <i class="bi bi-calendar"></i>
+                                                @client.DateOfBirth.Value.ToString("MMM dd, yyyy")
+
+                                            }
+                                            @if (!string.IsNullOrEmpty(client.Gender))
+                                            {
+                                                <i class="bi bi-gender-@client.Gender.ToLower()"></i>
+                                                @client.Gender
+                                            }
+                                        </small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div>
+                                    @if (!string.IsNullOrEmpty(client.Phone))
+                                    {
+                                        <div>
+                                            <i class="bi bi-telephone"></i>
+                                            <a href="tel:@client.Phone" class="text-decoration-none">@client.Phone</a>
+                                        </div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(client.Email))
+                                    {
+                                        <div>
+                                            <i class="bi bi-envelope"></i>
+                                            <a href="mailto:@client.Email" class="text-decoration-none">@client.Email</a>
+                                        </div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(client.Address))
+                                    {
+                                        <div>
+                                            <i class="bi bi-geo-alt"></i>
+                                            <small class="text-muted">@TruncateText(client.Address, 30)</small>
+                                        </div>
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(client.Allergies) || !string.IsNullOrEmpty(client.MedicalNotes))
+                                {
+                                    <button class="btn btn-sm btn-outline-info"
+                                            onclick="showMedicalInfo(@client.Id, '@client.FirstName @client.LastName')">
+                                        <i class="bi bi-file-medical"></i> View Info
+                                    </button>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">No info</span>
+                                }
+                            </td>
+                            <td>
+                                @if (client.ReferredBy != null)
+                                {
+                                    <div>
+                                        <i class="bi bi-person-badge"></i>
+                                        <small>Referred by:</small><br>
+                                        <strong>@client.ReferredBy.FirstName @client.ReferredBy.LastName</strong><br>
+                                        <small class="text-muted">@client.ReferredByType</small>
+                                    </div>
+                                }
+                                else if (!string.IsNullOrEmpty(client.ReferredByName))
+                                {
+                                    <div>
+                                        <i class="bi bi-person-badge"></i>
+                                        <small>Referred by:</small><br>
+                                        <strong>@client.ReferredByName</strong><br>
+                                        <small class="text-muted">@client.ReferredByType</small>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Walk-in</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="text-center">
+                                    <h5 class="mb-0" id="purchaseCount-@client.Id">...</h5>
+                                    <small class="text-muted">Purchases</small>
+                                </div>
+                            </td>
+                            <td>
+                                @if (client.IsActive)
+                                {
+                                    <span class="badge bg-success">Active</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Inactive</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a asp-action="Details" asp-route-id="@client.Id"
+                                       class="btn btn-outline-primary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a asp-action="Edit" asp-route-id="@client.Id"
+                                       class="btn btn-outline-warning">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    @if (User.IsInRole("Admin"))
+                                    {
+                                        <button class="btn btn-outline-danger"
+                                                onclick="confirmDelete(@client.Id, '@client.FirstName @client.LastName')">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-5">
+                                <div class="text-muted">
+                                    <i class="bi bi-people" style="font-size: 3rem;"></i>
+                                    <h5 class="mt-3">No clients found</h5>
+                                    <p>@(!string.IsNullOrEmpty(searchTerm) ? "Try a different search term" : "Add your first client to get started")</p>
+                                    <a asp-action="Create" class="btn btn-primary">
+                                        <i class="bi bi-person-plus"></i> Add Client
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Delete Client</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete <strong id="clientName"></strong>?</p>
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    <strong>Note:</strong> This will deactivate the client. Their purchase history will be preserved.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form id="deleteForm" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-danger">Delete Client</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Medical Info Modal -->
+<div class="modal fade" id="medicalInfoModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Medical Information</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <h6 id="medicalClientName"></h6>
+                <div id="medicalInfoContent">
+                    Loading medical information...
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@functions {
+    private string TruncateText(string text, int maxLength)
+    {
+        if (string.IsNullOrEmpty(text)) return text;
+        return text.Length <= maxLength ? text : text.Substring(0, maxLength) + "...";
+    }
+}
+
+@section Scripts {
+    <script>
+        function confirmDelete(id, name) {
+            $('#clientName').text(name);
+            $('#deleteForm').attr('action', '/Clients/Delete/' + id);
+            $('#deleteModal').modal('show');
+        }
+
+        function showMedicalInfo(clientId, clientName) {
+            $('#medicalClientName').text(clientName);
+            $('#medicalInfoContent').html('<div class="text-center"><div class="spinner-border text-primary"></div><p>Loading...</p></div>');
+            $('#medicalInfoModal').modal('show');
+
+            // This would typically make an API call
+            // For demo, we'll use sample data
+            setTimeout(() => {
+                $('#medicalInfoContent').html(`
+                    <div class="mb-3">
+                        <label class="form-label text-muted">Allergies</label>
+                        <div class="alert alert-warning">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            <strong>Penicillin, Sulfa drugs</strong>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-muted">Medical Notes</label>
+                        <div class="card">
+                            <div class="card-body">
+                                <p class="mb-0">Regular customer with hypertension. Takes medication daily. Requires prescription verification for certain drugs.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="alert alert-info">
+                        <i class="bi bi-shield-check"></i>
+                        <small>Medical information is stored securely and only accessible to authorized personnel.</small>
+                    </div>
+                `);
+            }, 500);
+        }
+
+        // Load purchase counts
+        function loadPurchaseCounts() {
+            @foreach (var client in Model)
+            {
+                        <text>
+                        // This would typically make an API call
+                        // For demo, we'll use random numbers
+                        setTimeout(() => {
+                            const count = Math.floor(Math.random() * 20) + 1;
+                            $('#purchaseCount-@client.Id').text(count);
+                        }, Math.random() * 1000);
+                        </text>
+            }
+        }
+
+        // Initialize
+        $(document).ready(function() {
+            loadPurchaseCounts();
+        });
+    </script>
+
+    <style>
+        .avatar-circle {
+            width: 40px;
+            height: 40px;
+            background-color: #0d6efd;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+            .avatar-circle .initials {
+                color: white;
+                font-weight: bold;
+                font-size: 14px;
+            }
+
+        tr:hover .avatar-circle {
+            transform: scale(1.1);
+            transition: transform 0.2s;
+        }
+    </style>
+}

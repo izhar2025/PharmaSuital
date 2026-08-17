@@ -1,0 +1,220 @@
+﻿@using PharmaSuital.Models.ViewModels
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+@* <div class="row mb-4">
+    <div class="col-md-12">
+        <h1><i class="bi bi-speedometer2"></i> Dashboard</h1>
+        <p class="text-muted">Welcome to stock management system</p>
+    </div>
+</div> *@
+
+<!-- Quick Stats -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Total Products</h5>
+                        <h2 class="mb-0">@Model.TotalProducts</h2>
+                    </div>
+                    <i class="bi bi-capsule" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Today's Sales</h5>
+                        <h2 class="mb-0">@Model.TodaysSales.ToString("C")</h2>
+                    </div>
+                    <i class="bi bi-cart-check" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Low Stock Items</h5>
+                        <h2 class="mb-0">@Model.LowStockCount</h2>
+                    </div>
+                    <i class="bi bi-exclamation-triangle" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-danger">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Expiring Soon</h5>
+                        <h2 class="mb-0">@Model.ExpiringProductsCount</h2>
+                    </div>
+                    <i class="bi bi-clock-history" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts and Recent Data -->
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-graph-up"></i> Monthly Sales</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="salesChart" height="150"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="bi bi-bell"></i> Recent Alerts</h5>
+@*                 <a asp-controller="Dashboard" asp-action="Alerts" class="btn btn-sm btn-outline-primary">View All</a>
+ *@            </div>
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush">
+                    @foreach (var alert in Model.RecentAlerts.Take(5))
+                    {
+                        <li class="list-group-item">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <small class="text-muted">@alert.CreatedAt.ToString("MMM dd")</small><br>
+                                    <strong>@alert.AlertType</strong>: @alert.Product?.Name
+                                    <span class="badge bg-@(alert.AlertType == "LowStock" ? "warning" : alert.AlertType == "OutOfStock" ? "danger" : "info")">
+                                        @alert.CurrentQuantity in stock
+                                    </span>
+                                </div>
+                                <form asp-controller="Dashboard" asp-action="ResolveAlert" method="post">
+                                    <input type="hidden" name="id" value="@alert.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-success">
+                                        <i class="bi bi-check"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </li>
+                    }
+                    @if (!Model.RecentAlerts.Any())
+                    {
+                        <li class="list-group-item text-center text-muted py-3">
+                            <i class="bi bi-check-circle" style="font-size: 2rem;"></i>
+                            <p class="mt-2 mb-0">No active alerts</p>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Sales -->
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="bi bi-clock-history"></i> Recent Sales</h5>
+                <a asp-controller="Sales" asp-action="Index" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Invoice #</th>
+                                <th>Client</th>
+                                <th>Date</th>
+                                <th>Items</th>
+                                <th>Total</th>
+                                <th>Payment</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var sale in Model.RecentSales )
+                            {
+                                <tr>
+                                    <td>
+                                        <a asp-controller="Sales" asp-action="Details" asp-route-id="@sale.Id">
+                                            @sale.InvoiceNumber
+                                        </a>
+                                    </td>
+                                    <td>@(sale.Client?.FirstName ?? "Walk-in") @(sale.Client?.LastName)</td>
+                                    <td>@sale.SaleDate.ToString("MMM dd, yyyy")</td>
+                                    <td>@(sale.SaleItems?.Count ?? 0)</td> <!-- Fixed line -->
+                                    <td>@sale.TotalAmount.ToString("C")</td>
+                                    <td>
+                                        @{
+                                            var paymentMethod = sale.PaymentMethod ?? "Cash";
+                                            var badgeClass = paymentMethod == "Cash" ? "success" : "primary";
+                                        }
+                                        <span class="badge bg-@badgeClass">
+                                            @paymentMethod
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Sales Chart
+        const ctx = document.getElementById('salesChart').getContext('2d');
+        const salesData = @Html.Raw(Json.Serialize(Model.MonthlySalesData));
+
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: Object.keys(salesData),
+                datasets: [{
+                    label: 'Sales (RS )',
+                    data: Object.values(salesData),
+                    borderColor: '#667eea',
+                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return 'RS ' + value;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+}

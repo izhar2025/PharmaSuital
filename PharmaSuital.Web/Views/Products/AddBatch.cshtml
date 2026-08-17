@@ -1,0 +1,150 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 3. ADD BATCH VIEW (Products/AddBatch.cshtml) -->
+@model ProductBatch
+@{
+    ViewData["Title"] = "Add New Batch";
+    var product = ViewBag.Product as Product;
+}
+
+<div class="row">
+    <div class="col-md-8 offset-md-2">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h4><i class="bi bi-box"></i> Add New Batch</h4>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-primary mb-4">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-capsule me-2" style="font-size: 1.5rem;"></i>
+                        <div>
+                            <strong>Product:</strong> @product?.Name (@product?.GenericName)<br>
+                            <strong>SKU:</strong> @product?.SKU | <strong>Current Price:</strong> @product?.SellingPrice.ToString("C")
+                        </div>
+                    </div>
+                </div>
+
+                <form asp-action="AddBatch" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="ProductId" />
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label asp-for="BatchNumber" class="form-label">Batch Number *</label>
+                                <input asp-for="BatchNumber" class="form-control" placeholder="e.g., BATCH-2024-001" required>
+                                <span asp-validation-for="BatchNumber" class="text-danger"></span>
+                                <small class="form-text text-muted">Manufacturer batch/LOT number</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="InitialQuantity" class="form-label">Quantity *</label>
+                                <input asp-for="InitialQuantity" class="form-control" type="number" min="1" required>
+                                <span asp-validation-for="InitialQuantity" class="text-danger"></span>
+                                <small class="form-text text-muted">Number of units in this batch</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="CostPrice" class="form-label">Batch Cost Price *</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">$</span>
+                                    <input asp-for="CostPrice" class="form-control" type="number" step="0.01" min="0" required>
+                                </div>
+                                <span asp-validation-for="CostPrice" class="text-danger"></span>
+                                <small class="form-text text-muted">Purchase price for this specific batch</small>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label asp-for="ManufactureDate" class="form-label">Manufacture Date *</label>
+                                <input asp-for="ManufactureDate" class="form-control" type="date" required>
+                                <span asp-validation-for="ManufactureDate" class="text-danger"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="ExpiryDate" class="form-label">Expiry Date *</label>
+                                <input asp-for="ExpiryDate" class="form-control" type="date" required>
+                                <span asp-validation-for="ExpiryDate" class="text-danger"></span>
+                                <small class="form-text text-muted">Products will alert when near expiry</small>
+                            </div>
+
+                            <div class="alert alert-warning">
+                                <i class="bi bi-exclamation-triangle"></i>
+                                <strong>Important:</strong> Batch expiry dates are critical for medication safety.
+                                Always verify dates before adding to inventory.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Expiry Warning -->
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div id="expiryWarning" class="alert alert-danger" style="display: none;">
+                                <i class="bi bi-exclamation-triangle-fill"></i>
+                                <strong>Warning:</strong> This batch expires in less than 90 days!
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="row mt-4">
+                        <div class="col-md-12">
+                            <div class="d-flex justify-content-between">
+                                <a asp-action="Details" asp-route-id="@product.Id" class="btn btn-outline-secondary">
+                                    <i class="bi bi-arrow-left"></i> Back to Product
+                                </a>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-box-arrow-in-down"></i> Add Batch to Inventory
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Set default expiry date to 2 years from manufacture
+        $('#ManufactureDate').on('change', function() {
+            const manufactureDate = new Date($(this).val());
+            if (manufactureDate) {
+                const expiryDate = new Date(manufactureDate);
+                expiryDate.setFullYear(expiryDate.getFullYear() + 2);
+                $('#ExpiryDate').val(expiryDate.toISOString().split('T')[0]);
+            }
+        });
+
+        // Check for near expiry
+        $('#ExpiryDate').on('change', function() {
+            const expiryDate = new Date($(this).val());
+            const today = new Date();
+            const daysUntilExpiry = Math.ceil((expiryDate - today) / (1000 * 60 * 60 * 24));
+
+            if (daysUntilExpiry < 90) {
+                $('#expiryWarning').show();
+            } else {
+                $('#expiryWarning').hide();
+            }
+        });
+
+        // Auto-generate batch number
+        function generateBatchNumber() {
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+
+            const batchNumber = `BATCH-${year}${month}${day}-${random}`;
+            $('#BatchNumber').val(batchNumber);
+        }
+
+        // Auto-generate on page load
+        $(document).ready(function() {
+            generateBatchNumber();
+        });
+    </script>
+}

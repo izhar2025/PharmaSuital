@@ -1,0 +1,467 @@
+﻿@using PharmaSuital.Models.Entities
+@model Sale
+@{
+    ViewData["Title"] = "Invoice";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Invoice @Model.InvoiceNumber - PharmaSuital</title>
+    <style>
+        /* A4 Paper Size: 210mm x 297mm */
+        @@page {
+            size: A4;
+            margin: 15mm;
+        }
+
+        @@media print {
+            body {
+                margin: 0;
+                padding: 0;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .invoice-container {
+                box-shadow: none;
+                padding: 0;
+                max-width: 100%;
+            }
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            font-size: 12px;
+            line-height: 1.4;
+            color: #333;
+        }
+
+        .invoice-container {
+            max-width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto;
+            padding: 15mm;
+            background: white;
+        }
+
+        .invoice-header {
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 3px solid #2c3e50;
+            padding-bottom: 15px;
+        }
+
+        .shop-name {
+            color: #2c3e50;
+            font-size: 28px;
+            font-weight: bold;
+            margin: 0;
+            letter-spacing: 1px;
+        }
+
+        .shop-tagline {
+            color: #e74c3c;
+            font-size: 14px;
+            font-style: italic;
+            margin: 5px 0;
+        }
+
+        .shop-info {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            font-size: 11px;
+        }
+
+        .invoice-title {
+            color: #2c3e50;
+            font-size: 24px;
+            margin: 15px 0;
+            text-transform: uppercase;
+        }
+
+        .invoice-details {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .customer-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 25px;
+        }
+
+        .info-card {
+            flex: 1;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin: 0 10px;
+            background: #f9f9f9;
+        }
+
+            .info-card h6 {
+                border-bottom: 1px solid #ddd;
+                padding-bottom: 5px;
+                margin-bottom: 10px;
+                color: #2c3e50;
+            }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+
+            .table th {
+                background: #2c3e50;
+                color: white;
+                padding: 8px;
+                text-align: left;
+            }
+
+            .table td {
+                padding: 8px;
+                border: 1px solid #ddd;
+            }
+
+            .table tr:nth-child(even) {
+                background: #f9f9f9;
+            }
+
+        .totals-table {
+            width: 300px;
+            margin-left: auto;
+            margin-bottom: 30px;
+        }
+
+            .totals-table td {
+                border: none;
+                padding: 6px 10px;
+            }
+
+            .totals-table tr:last-child {
+                background: #2c3e50;
+                color: white;
+                font-weight: bold;
+            }
+
+        .prescription-notice {
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            padding: 10px;
+            margin: 15px 0;
+        }
+
+        .payment-info {
+            background: #e8f5e8;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+
+        .footer {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 2px solid #ddd;
+            text-align: center;
+        }
+
+        .terms {
+            font-size: 10px;
+            color: #666;
+            margin-top: 30px;
+            padding: 10px;
+            border-top: 1px dashed #ddd;
+        }
+
+        .owner-info {
+            background: #2c3e50;
+            color: white;
+            padding: 15px;
+            text-align: center;
+            margin-top: 30px;
+            border-radius: 5px;
+        }
+
+        .owner-name {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .owner-phone {
+            font-size: 12px;
+            letter-spacing: 1px;
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        .bg-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .bg-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .text-end {
+            text-align: right;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .mb-1 {
+            margin-bottom: 5px;
+        }
+
+        .mb-2 {
+            margin-bottom: 10px;
+        }
+
+        .mb-3 {
+            margin-bottom: 15px;
+        }
+
+        .mb-4 {
+            margin-bottom: 20px;
+        }
+
+        .mt-1 {
+            margin-top: 5px;
+        }
+
+        .mt-2 {
+            margin-top: 10px;
+        }
+
+        .mt-3 {
+            margin-top: 15px;
+        }
+
+        .mt-4 {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="invoice-container">
+        <!-- Print Controls -->
+        <div class="no-print" style="text-align: right; margin-bottom: 20px;">
+            <button onclick="window.print()" style="padding: 8px 15px; background: #2c3e50; color: white; border: none; border-radius: 3px; cursor: pointer;">
+                🖨️ Print Invoice
+            </button>
+            <a href="/Sales" style="margin-left: 10px; padding: 8px 15px; background: #6c757d; color: white; text-decoration: none; border-radius: 3px;">
+                ← Back to Sales
+            </a>
+        </div>
+
+        <!-- Shop Header -->
+        <div class="invoice-header">
+            <h1 class="shop-name">PharmaSuital</h1>
+        </div>
+
+
+        <!-- Invoice Title -->
+        <h2 class="invoice-title text-center">TAX INVOICE</h2>
+
+        <!-- Invoice Details -->
+        <div class="invoice-details">
+            <div style="display: flex; justify-content: space-between;">
+                <div>
+                    <strong>Invoice #:</strong> @Model.InvoiceNumber<br>
+                    <strong>Date:</strong> @Model.SaleDate.ToString("dd/MM/yyyy")<br>
+                    <strong>Time:</strong> @Model.SaleDate.ToString("hh:mm tt")
+                </div>
+                <div>
+                    <strong>Status:</strong>
+                    @if (Model.IsReturned)
+                    {
+                        <span class="badge bg-danger">RETURNED</span>
+                    }
+                    else if (Model.IsLoan)
+                    {
+                        <span class="badge bg-warning">CREDIT SALE</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-success">PAID</span>
+                    }
+
+                    <br>
+                    <strong>GSTIN:</strong> 27AAAAA0000A1Z5<br>
+                    <strong>Invoice Type:</strong> Tax Invoice
+                </div>
+            </div>
+        </div>
+
+        <!-- Customer Information -->
+        <div class="customer-info">
+            <div class="info-card">
+                <h6>BILL TO</h6>
+                @if (Model.Client != null)
+                {
+                    <strong>@Model.Client.FirstName @Model.Client.LastName</strong>
+
+                    <br>
+                    @Model.Client.Phone
+
+                    <br>
+                    @(!string.IsNullOrEmpty(Model.Client.Email) ? Model.Client.Email + "<br>" : "")
+                    @(!string.IsNullOrEmpty(Model.Client.Address) ? Model.Client.Address : "")
+                }
+                else
+                {
+                    <span class="text-muted">Walk-in Customer</span>
+                }
+            </div>
+            <div class="info-card">
+                <h6>SOLD BY</h6>
+                <strong>@Model.SoldBy?.FirstName @Model.SoldBy?.LastName</strong><br>
+                @Model.Location?.Name<br>
+                @Model.Location?.Address
+            </div>
+        </div>
+
+        <!-- Prescription Notice -->
+        @if (Model.HasPrescription)
+        {
+            <div class="prescription-notice">
+                <strong>⚠️ PRESCRIPTION SALE</strong>
+                @if (!string.IsNullOrEmpty(Model.DoctorName))
+                {
+                    <br>
+                    <span>Prescribed by: Dr. @Model.DoctorName</span>
+                    @if (!string.IsNullOrEmpty(Model.DoctorLicense))
+                    {
+                        <span>(License: @Model.DoctorLicense)</span>
+                    }
+                }
+            </div>
+        }
+
+        <!-- Items Table -->
+        <table class="table">
+            <thead>
+                <tr>
+                    <th style="width: 5%">#</th>
+                    <th style="width: 45%">Description</th>
+                    <th style="width: 10%" class="text-center">Qty</th>
+                    <th style="width: 15%" class="text-end">Unit Price</th>
+                    <th style="width: 10%" class="text-end">Disc.</th>
+                    <th style="width: 15%" class="text-end">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    int itemNumber = 1;
+                    decimal subtotal = 0;
+                }
+                @foreach (var item in Model.SaleItems)
+                {
+                    subtotal += item.TotalPrice;
+                    <tr>
+                        <td>@(itemNumber++)</td>
+                        <td>
+                            <strong>@item.Product?.Name</strong><br>
+                            <small>
+                                @item.Product?.GenericName
+                                @if (item.Batch != null)
+                                {
+                                    <br>
+                                    <span>Batch:</span>
+ 
+                                    @item.Batch.BatchNumber
+                                }
+                            </small>
+                        </td>
+                        <td class="text-center">@item.Quantity</td>
+                        <td class="text-end">@item.UnitPrice.ToString("C")</td>
+                        <td class="text-end">@item.Discount.ToString("C")</td>
+                        <td class="text-end"><strong>@item.TotalPrice.ToString("C")</strong></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <!-- Totals -->
+        <table class="totals-table">
+            <tr>
+                <td>Subtotal:</td>
+                <td class="text-end">@Model.SubTotal.ToString("C")</td>
+            </tr>
+            <tr>
+                <td>Tax (5%):</td>
+                <td class="text-end">@Model.TaxAmount.ToString("C")</td>
+            </tr>
+            <tr>
+                <td>Discount:</td>
+                <td class="text-end text-danger">-@Model.DiscountAmount.ToString("C")</td>
+            </tr>
+            <tr style="background: #2c3e50; color: white;">
+                <td><strong>GRAND TOTAL:</strong></td>
+                <td class="text-end"><strong>@Model.TotalAmount.ToString("C")</strong></td>
+            </tr>
+        </table>
+
+        <!-- Payment Information -->
+        <div class="payment-info">
+            <div style="display: flex; justify-content: space-between;">
+                <div>
+                    <h6>PAYMENT DETAILS</h6>
+                    <strong>Method:</strong> @Model.PaymentMethod<br>
+                    @if (Model.IsLoan)
+                    {
+                        <span class="badge bg-danger" style="margin-left:10px;">LOAN</span>
+                    }
+
+                    @if (!string.IsNullOrEmpty(Model.PaymentReference))
+                    {
+                        <strong>Reference:</strong>
+                        @Model.PaymentReference
+
+                        <br>
+                    }
+                </div>
+                <div style="text-align: right;">
+                    <h6>THANK YOU FOR YOUR BUSINESS!</h6>
+                    <small>Computer generated invoice - No signature required</small>
+                </div>
+            </div>
+        </div>
+
+       <!-- Owner Information -->
+        <div class="owner-info">
+            <div class="owner-name">Proprietor: Muhammad Azhar</div>
+            <div class="owner-phone">📞 0346-7525609 | 📞 0336-6040451</div>
+            <div class="owner-phone">Mal Mandi Road, Mahboob Alam Chowk, Okara</div>
+            <div style="font-size: 10px; margin-top: 5px;">Authorized Signatory</div>
+        </div>       
+
+    </div>
+
+    <script>
+        // Auto-print option (optional)
+        // window.onload = function() {
+        //     setTimeout(function() {
+        //         window.print();
+        //     }, 1000);
+        // };
+    </script>
+</body>
+</html>

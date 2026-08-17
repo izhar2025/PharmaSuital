@@ -1,0 +1,385 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- CLIENT CREATE VIEW (Clients/Create.cshtml) - COMPLETELY REWRITTEN -->
+@model Client
+@{
+    ViewData["Title"] = "Add New Client";
+    var clients = ViewBag.Clients as IEnumerable<Client> ?? new List<Client>();
+}
+
+<div class="row">
+    <div class="col-md-8 offset-md-2">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4><i class="bi bi-person-plus"></i> Add New Client</h4>
+            </div>
+            <div class="card-body">
+                <form asp-action="Create" method="post" id="clientForm">
+                    @Html.AntiForgeryToken()
+                    
+                    <div class="row">
+                        <!-- Personal Information -->
+                        <div class="col-md-6">
+                            <h5 class="mb-3"><i class="bi bi-person-circle"></i> Personal Information</h5>
+                            
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label asp-for="FirstName" class="form-label">First Name *</label>
+                                        <input asp-for="FirstName" class="form-control" required>
+                                        <span asp-validation-for="FirstName" class="text-danger"></span>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label asp-for="LastName" class="form-label">Last Name *</label>
+                                        <input asp-for="LastName" class="form-control" required>
+                                        <span asp-validation-for="LastName" class="text-danger"></span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label asp-for="DateOfBirth" class="form-label">Date of Birth</label>
+                                <input asp-for="DateOfBirth" type="date" class="form-control" 
+                                       max="@DateTime.Now.ToString("yyyy-MM-dd")">
+                                <span asp-validation-for="DateOfBirth" class="text-danger"></span>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label asp-for="Gender" class="form-label">Gender</label>
+                                <select asp-for="Gender" class="form-select">
+                                    <option value="">Select Gender</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    <option value="Other">Other</option>
+                                    <option value="Prefer not to say">Prefer not to say</option>
+                                </select>
+                                <span asp-validation-for="Gender" class="text-danger"></span>
+                            </div>
+                        </div>
+                        
+                        <!-- Contact Information -->
+                        <div class="col-md-6">
+                            <h5 class="mb-3"><i class="bi bi-telephone"></i> Contact Information</h5>
+                            
+                            <div class="mb-3">
+                                <label asp-for="Phone" class="form-label">Phone Number *</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-phone"></i></span>
+                                    <input asp-for="Phone" class="form-control" 
+                                           placeholder="+1 (234) 567-8900" required>
+                                </div>
+                                <span asp-validation-for="Phone" class="text-danger"></span>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label asp-for="Email" class="form-label">Email Address</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                                    <input asp-for="Email" type="email" class="form-control" 
+                                           placeholder="client@example.com">
+                                </div>
+                                <span asp-validation-for="Email" class="text-danger"></span>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label asp-for="Address" class="form-label">Address</label>
+                                <textarea asp-for="Address" class="form-control" rows="3" 
+                                          placeholder="Street address, City, State, ZIP"></textarea>
+                                <span asp-validation-for="Address" class="text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Referral Information -->
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <h6><i class="bi bi-person-badge"></i> Referral Information</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Referred by Existing Client</label>
+                                        <select asp-for="ReferredByClientId" class="form-select" 
+                                                onchange="toggleReferralFields()">
+                                            <option value="">None (Walk-in client)</option>
+                                            @foreach (var client in clients)
+                                            {
+                                                <option value="@client.Id">
+                                                    @client.FirstName @client.LastName (@client.Phone)
+                                                </option>
+                                            }
+                                        </select>
+                                        <span asp-validation-for="ReferredByClientId" class="text-danger"></span>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Or External Referral</label>
+                                        <select asp-for="ReferredByType" class="form-select" 
+                                                onchange="toggleReferralFields()">
+                                            <option value="">Not referred</option>
+                                            <option value="Doctor">Doctor</option>
+                                            <option value="Hospital">Hospital</option>
+                                            <option value="Friend/Family">Friend/Family</option>
+                                            <option value="Advertisement">Advertisement</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                        <span asp-validation-for="ReferredByType" class="text-danger"></span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div id="externalReferralFields" style="display: none;">
+                                <div class="mb-3">
+                                    <label asp-for="ReferredByName" class="form-label">Referrer Name</label>
+                                    <input asp-for="ReferredByName" class="form-control" 
+                                           placeholder="Dr. Smith, Hospital Name, etc.">
+                                    <span asp-validation-for="ReferredByName" class="text-danger"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Medical Information -->
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <h6><i class="bi bi-file-medical"></i> Medical Information (Optional)</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="alert alert-info">
+                                <i class="bi bi-shield-check"></i>
+                                Medical information is stored securely and only accessible to authorized pharmacy staff.
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label asp-for="Allergies" class="form-label">Allergies</label>
+                                <textarea asp-for="Allergies" class="form-control" rows="2" 
+                                          placeholder="List any known allergies (e.g., Penicillin, Sulfa drugs)"></textarea>
+                                <span asp-validation-for="Allergies" class="text-danger"></span>
+                                <small class="form-text text-muted">Separate multiple allergies with commas</small>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label asp-for="MedicalNotes" class="form-label">Medical Notes</label>
+                                <textarea asp-for="MedicalNotes" class="form-control" rows="3" 
+                                          placeholder="Any relevant medical history, conditions, or notes"></textarea>
+                                <span asp-validation-for="MedicalNotes" class="text-danger"></span>
+                                <small class="form-text text-muted">For pharmacy staff reference only</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Client Preview -->
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <h6><i class="bi bi-eye"></i> Client Preview</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="text-center">
+                                        <div class="avatar-circle-lg mx-auto mb-3">
+                                            <span class="initials-lg" id="previewInitials">--</span>
+                                        </div>
+                                        <h5 id="previewName">Full Name</h5>
+                                        <small class="text-muted" id="previewGenderAge">Gender · Age</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <table class="table table-sm">
+                                        <tr>
+                                            <th><i class="bi bi-telephone"></i> Phone:</th>
+                                            <td id="previewPhone">-</td>
+                                        </tr>
+                                        <tr>
+                                            <th><i class="bi bi-envelope"></i> Email:</th>
+                                            <td id="previewEmail">-</td>
+                                        </tr>
+                                        <tr>
+                                            <th><i class="bi bi-house"></i> Address:</th>
+                                            <td id="previewAddress">-</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                                <div class="col-md-4">
+                                    <table class="table table-sm">
+                                        <tr>
+                                            <th>Referral:</th>
+                                            <td id="previewReferral">Walk-in</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Allergies:</th>
+                                            <td id="previewAllergies">None</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Status:</th>
+                                            <td><span class="badge bg-success">Active</span></td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Action Buttons -->
+                    <div class="row mt-4">
+                        <div class="col-md-12">
+                            <div class="d-flex justify-content-between">
+                                <a asp-action="Index" class="btn btn-outline-secondary">
+                                    <i class="bi bi-arrow-left"></i> Cancel
+                                </a>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-save"></i> Create Client
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function toggleReferralFields() {
+            const referredByClient = $('#ReferredByClientId').val();
+            const referredByType = $('#ReferredByType').val();
+            
+            if (referredByClient) {
+                // Disable external referral fields if referred by existing client
+                $('#ReferredByType').val('');
+                $('#externalReferralFields').hide();
+                $('#ReferredByName').val('');
+                updateReferralPreview('existing', $('#ReferredByClientId option:selected').text());
+            } else if (referredByType) {
+                $('#externalReferralFields').show();
+                updateReferralPreview('external', referredByType);
+            } else {
+                $('#externalReferralFields').hide();
+                $('#ReferredByName').val('');
+                updateReferralPreview('walkin', 'Walk-in');
+            }
+        }
+        
+        function calculateAge(birthDate) {
+            if (!birthDate) return null;
+            const today = new Date();
+            const birth = new Date(birthDate);
+            let age = today.getFullYear() - birth.getFullYear();
+            const monthDiff = today.getMonth() - birth.getMonth();
+            
+            if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+                age--;
+            }
+            
+            return age;
+        }
+        
+        function updatePreview() {
+            // Update initials
+            const firstName = $('#FirstName').val() || '';
+            const lastName = $('#LastName').val() || '';
+            const initials = (firstName[0] || '') + (lastName[0] || '');
+            $('#previewInitials').text(initials || '--');
+            
+            // Update name
+            const fullName = (firstName + ' ' + lastName).trim() || 'Full Name';
+            $('#previewName').text(fullName);
+            
+            // Update gender and age
+            const gender = $('#Gender').val() || '';
+            const dob = $('#DateOfBirth').val();
+            const age = dob ? calculateAge(dob) : null;
+            let genderAge = '';
+            if (gender) genderAge += gender;
+            if (age !== null) genderAge += (genderAge ? ' · ' : '') + age + ' years';
+            $('#previewGenderAge').text(genderAge || 'Gender · Age');
+            
+            // Update contact info
+            $('#previewPhone').text($('#Phone').val() || '-');
+            $('#previewEmail').text($('#Email').val() || '-');
+            $('#previewAddress').text($('#Address').val() || '-');
+            
+            // Update allergies
+            const allergies = $('#Allergies').val();
+            $('#previewAllergies').text(allergies || 'None');
+        }
+        
+        function updateReferralPreview(type, value) {
+            let previewText = 'Walk-in';
+            if (type === 'existing') {
+                previewText = `Referred by: ${value}`;
+            } else if (type === 'external') {
+                const referrerName = $('#ReferredByName').val();
+                previewText = `Referred by: ${referrerName || value}`;
+            }
+            $('#previewReferral').text(previewText);
+        }
+        
+        // Event listeners
+        $('#FirstName, #LastName, #Gender, #DateOfBirth, #Phone, #Email, #Address, #Allergies').on('input change', updatePreview);
+        $('#ReferredByClientId, #ReferredByType, #ReferredByName').on('change input', function() {
+            toggleReferralFields();
+            updatePreview();
+        });
+        
+        // Form validation
+        $('#clientForm').on('submit', function(e) {
+            const phone = $('#Phone').val();
+            // if (phone && !isValidPhone(phone)) {
+            //     e.preventDefault();
+            //     alert('Please enter a valid phone number.');
+            //     return false;
+            // }
+            
+            const email = $('#Email').val();
+            if (email && !isValidEmail(email)) {
+                e.preventDefault();
+                alert('Please enter a valid email address.');
+                return false;
+            }
+            
+            return true;
+        });
+        
+        function isValidPhone(phone) {
+            // Simple phone validation
+            const phoneRegex = /^[\\d\\s\\-\\+\\(\\)]{10,}$/;
+            return phoneRegex.test(phone.replace(/\s/g, ''));
+        }
+
+        function isValidEmail(email) {
+            const emailRegex = /^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/;
+            return emailRegex.test(email);
+        }
+
+
+        
+        // Initialize
+        $(document).ready(function() {
+            updatePreview();
+            toggleReferralFields();
+        });
+    </script>
+    
+    <style>
+        .avatar-circle-lg {
+            width: 80px;
+            height: 80px;
+            background-color: #0d6efd;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .avatar-circle-lg .initials-lg {
+            color: white;
+            font-weight: bold;
+            font-size: 24px;
+        }
+    </style>
+}

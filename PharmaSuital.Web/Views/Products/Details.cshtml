@@ -1,0 +1,315 @@
+﻿@using PharmaSuital.Models.ViewModels
+@model ProductViewModel
+@{
+    ViewData["Title"] = "Product Details";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1>
+            <i class="bi bi-capsule"></i> @Model.Product.Name
+        </h1>
+        <p class="text-muted mb-0">
+            SKU: <strong>@Model.Product.SKU</strong> |
+            Generic: @Model.Product.GenericName
+        </p>
+    </div>
+    <div>
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to List
+        </a>
+        <a asp-action="Edit" asp-route-id="@Model.Product.Id" class="btn btn-warning">
+            <i class="bi bi-pencil"></i> Edit
+        </a>
+        <a asp-action="AddBatch" asp-route-id="@Model.Product.Id" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Add Batch
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Product Info -->
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5><i class="bi bi-info-circle"></i> Product Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <dl class="row">
+                            <dt class="col-sm-4">Brand:</dt>
+                            <dd class="col-sm-8">@Model.Product.Brand</dd>
+
+                            <dt class="col-sm-4">Category:</dt>
+                            <dd class="col-sm-8">
+                                <span class="badge bg-secondary">@Model.Product.Category</span>
+                            </dd>
+
+                            <dt class="col-sm-4">Manufacturer:</dt>
+                            <dd class="col-sm-8">@Model.Product.Manufacturer</dd>
+
+                            <dt class="col-sm-4">Reorder Level:</dt>
+                            <dd class="col-sm-8">@Model.Product.ReorderLevel units</dd>
+                        </dl>
+                    </div>
+                    <div class="col-md-6">
+                        <dl class="row">
+                            <dt class="col-sm-4">Cost Price:</dt>
+                            <dd class="col-sm-8">@Model.Product.CostPrice.ToString("C")</dd>
+
+                            <dt class="col-sm-4">Selling Price:</dt>
+                            <dd class="col-sm-8 text-success fw-bold">
+                                @Model.Product.SellingPrice.ToString("C")
+                            </dd>
+
+                            <dt class="col-sm-4">Total Stock:</dt>
+                            <dd class="col-sm-8">
+                                <span class="fw-bold">@Model.TotalStock units</span>
+                                @if (Model.TotalStock <= Model.Product.ReorderLevel)
+                                {
+                                    <span class="badge bg-danger ms-2">Low Stock</span>
+                                }
+                            </dd>
+
+                            <dt class="col-sm-4">Status:</dt>
+                            <dd class="col-sm-8">
+                                @if (Model.Product.IsActive)
+                                {
+                                    <span class="badge bg-success">Active</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Inactive</span>
+                                }
+                            </dd>
+                        </dl>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(Model.Product.Description))
+                {
+                    <div class="mt-3">
+                        <h6>Description:</h6>
+                        <p class="text-muted">@Model.Product.Description</p>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Stock by Location -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5><i class="bi bi-shop"></i> Stock by Location</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Location</th>
+                                <th>Type</th>
+                                <th>Quantity</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var stock in Model.StockByLocation)
+                            {
+                                var locationName = "Unknown";
+                                var locationType = "";
+                                <tr>
+                                    <td>@locationName</td>
+                                    <td>
+                                        <span class="badge bg-@(locationType == "Warehouse" ? "info" : "primary")">
+                                            @locationType
+                                        </span>
+                                    </td>
+                                    <td>@stock.Value</td>
+                                    <td>
+                                        @if (stock.Value == 0)
+                                        {
+                                            <span class="badge bg-danger">Out of Stock</span>
+                                        }
+                                        else if (stock.Value <= Model.Product.SafetyStock)
+                                        {
+                                            <span class="badge bg-warning">Critical</span>
+                                        }
+                                        else if (stock.Value <= Model.Product.ReorderLevel)
+                                        {
+                                            <span class="badge bg-warning">Low</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success">Good</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            @if (!Model.StockByLocation.Any())
+                            {
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted py-3">
+                                        No stock information available
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Batches and Actions -->
+    <div class="col-md-4">
+        <!-- Quick Stats -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="mb-0">Stock Status</h6>
+                    <span class="fw-bold">@Model.TotalStock units</span>
+                </div>
+                <div class="progress mb-2" style="height: 10px;">
+                    @{
+                        var stockPercentage = Math.Min((Model.TotalStock * 100) / (Model.Product.ReorderLevel * 2), 100);
+                        var stockClass = Model.TotalStock <= Model.Product.SafetyStock ? "bg-danger" :
+                        Model.TotalStock <= Model.Product.ReorderLevel ? "bg-warning" : "bg-success";
+                    }
+                    <div class="progress-bar @stockClass" style="width: @stockPercentage%"></div>
+                </div>
+                <div class="text-center">
+                    <small class="text-muted">
+                        @if (Model.TotalStock == 0)
+                        {
+                            <span class="text-danger">Out of Stock</span>
+                        }
+                        else if (Model.TotalStock <= Model.Product.SafetyStock)
+                        {
+                            <span class="text-danger">Critical Stock</span>
+                        }
+                        else if (Model.TotalStock <= Model.Product.ReorderLevel)
+                        {
+                            <span class="text-warning">Low Stock</span>
+                        }
+                        else
+                        {
+                            <span class="text-success">Good Stock</span>
+                        }
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Batches -->
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-calendar-check"></i> Batches</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush">
+                    @foreach (var batch in Model.Batches.Take(3))
+                    {
+                        <a href="#" class="list-group-item list-group-item-action">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>@batch.BatchNumber</strong><br>
+                                    <small class="text-muted">
+                                        Expiry: @batch.ExpiryDate.ToString("MMM yyyy")
+                                    </small>
+                                </div>
+                                <div class="text-end">
+                                    <span class="badge bg-@(batch.IsExpired ? "danger" : batch.DaysUntilExpiry < 30 ? "warning" : "success")">
+                                        @batch.RemainingQuantity
+                                    </span><br>
+                                    <small class="text-muted">of @batch.InitialQuantity</small>
+                                </div>
+                            </div>
+                        </a>
+                    }
+                    @if (Model.Batches.Any())
+                    {
+                        <div class="list-group-item text-center">
+                            <a href="#batches" class="text-decoration-none">
+                                View all @Model.Batches.Count() batches
+                            </a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="list-group-item text-center text-muted py-3">
+                            No batches available
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- All Batches Section -->
+<div class="card mt-4" id="batches">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5><i class="bi bi-boxes"></i> All Batches</h5>
+        <a asp-action="AddBatch" asp-route-id="@Model.Product.Id" class="btn btn-sm btn-primary">
+            <i class="bi bi-plus-circle"></i> Add Batch
+        </a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Batch #</th>
+                        <th>Manufacture Date</th>
+                        <th>Expiry Date</th>
+                        <th>Initial Qty</th>
+                        <th>Remaining Qty</th>
+                        <th>Days to Expiry</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var batch in Model.Batches)
+                    {
+                        <tr>
+                            <td><strong>@batch.BatchNumber</strong></td>
+                            <td>@batch.ManufactureDate.ToString("MMM dd, yyyy")</td>
+                            <td>@batch.ExpiryDate.ToString("MMM dd, yyyy")</td>
+                            <td>@batch.InitialQuantity</td>
+                            <td>@batch.RemainingQuantity</td>
+                            <td>
+                                @if (batch.IsExpired)
+                                {
+                                    <span class="text-danger">Expired</span>
+                                }
+                                else
+                                {
+                                    <span>@batch.DaysUntilExpiry days</span>
+                                }
+                            </td>
+                            <td>
+                                @if (batch.IsExpired)
+                                {
+                                    <span class="badge bg-danger">Expired</span>
+                                }
+                                else if (batch.DaysUntilExpiry < 30)
+                                {
+                                    <span class="badge bg-warning">Expiring Soon</span>
+                                }
+                                else if (batch.DaysUntilExpiry < 90)
+                                {
+                                    <span class="badge bg-info">Near Expiry</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">Good</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,529 @@
+﻿<!-- 1. REPORTS INDEX VIEW (Reports/Index.cshtml) -->
+@{
+    ViewData["Title"] = "Reports & Analytics";
+}
+
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1><i class="bi bi-graph-up"></i> Reports & Analytics</h1>
+                <p class="text-muted">Comprehensive reporting and analytics for your pharmacy</p>
+            </div>
+            <div>
+                <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-primary">
+                    <i class="bi bi-speedometer2"></i> Back to Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Report Cards Grid -->
+<div class="row">
+    <!-- Sales Reports -->
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 border-primary">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-cash-stack"></i> Sales Reports</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <i class="bi bi-graph-up-arrow" style="font-size: 3rem; color: #0d6efd;"></i>
+                </div>
+                <p>Generate detailed sales reports by date range, location, or product category.</p>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Daily Sales Report
+                        <a asp-action="Sales" class="btn btn-sm btn-outline-primary">
+                            View <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Monthly Sales Summary
+                        <button class="btn btn-sm btn-outline-primary" onclick="generateMonthlySalesReport()">
+                            Generate
+                        </button>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Product Performance
+                        <button class="btn btn-sm btn-outline-primary" onclick="generateProductPerformanceReport()">
+                            Analyze
+                        </button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-footer">
+                <a asp-action="Sales" class="btn btn-primary w-100">
+                    <i class="bi bi-file-earmark-text"></i> All Sales Reports
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Inventory Reports -->
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 border-success">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="bi bi-box-seam"></i> Inventory Reports</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <i class="bi bi-clipboard-data" style="font-size: 3rem; color: #198754;"></i>
+                </div>
+                <p>Track inventory levels, stock movements, and product availability.</p>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Current Stock Levels
+                        <a asp-action="Stock" class="btn btn-sm btn-outline-success">
+                            View <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Low Stock Alert
+                        <a asp-controller="Products" asp-action="LowStock" class="btn btn-sm btn-outline-warning">
+                            <i class="bi bi-exclamation-triangle"></i> View
+                        </a>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Stock Movement
+                        <button class="btn btn-sm btn-outline-success" onclick="generateStockMovementReport()">
+                            Generate
+                        </button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-footer">
+                <a asp-action="Stock" class="btn btn-success w-100">
+                    <i class="bi bi-file-earmark-bar-graph"></i> All Inventory Reports
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Expiry Reports -->
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 border-warning">
+            <div class="card-header bg-warning text-white">
+                <h5 class="mb-0"><i class="bi bi-calendar-x"></i> Expiry Reports</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <i class="bi bi-clock-history" style="font-size: 3rem; color: #ffc107;"></i>
+                </div>
+                <p>Monitor product expiry dates and manage inventory to minimize waste.</p>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Expiring Soon (30 days)
+                        <a asp-action="Expiry" asp-route-days="30" class="btn btn-sm btn-outline-warning">
+                            View <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Expiring in 60 days
+                        <a asp-action="Expiry" asp-route-days="60" class="btn btn-sm btn-outline-warning">
+                            View <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Expired Products
+                        <button class="btn btn-sm btn-outline-danger" onclick="generateExpiredReport()">
+                            <i class="bi bi-exclamation-triangle"></i> View
+                        </button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-footer">
+                <a asp-action="Expiry" class="btn btn-warning w-100">
+                    <i class="bi bi-calendar-check"></i> All Expiry Reports
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <!-- Client Reports -->
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 border-info">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-people"></i> Client Reports</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <i class="bi bi-person-lines-fill" style="font-size: 3rem; color: #0dcaf0;"></i>
+                </div>
+                <p>Analyze customer behavior, purchase patterns, and client demographics.</p>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Client Demographics
+                        <button class="btn btn-sm btn-outline-info" onclick="generateDemographicsReport()">
+                            Generate
+                        </button>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Top Clients
+                        <button class="btn btn-sm btn-outline-info" onclick="generateTopClientsReport()">
+                            View
+                        </button>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Purchase History
+                        <button class="btn btn-sm btn-outline-info" onclick="generatePurchaseHistoryReport()">
+                            Analyze
+                        </button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-footer">
+                <button class="btn btn-info w-100" onclick="generateClientReport()">
+                    <i class="bi bi-file-earmark-person"></i> Generate Client Report
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Financial Reports -->
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 border-danger">
+            <div class="card-header bg-danger text-white">
+                <h5 class="mb-0"><i class="bi bi-calculator"></i> Financial Reports</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <i class="bi bi-pie-chart" style="font-size: 3rem; color: #dc3545;"></i>
+                </div>
+                <p>Financial analysis, profit margins, and revenue tracking.</p>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Profit & Loss
+                        <button class="btn btn-sm btn-outline-danger" onclick="generateProfitLossReport()">
+                            Generate
+                        </button>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Revenue by Category
+                        <button class="btn btn-sm btn-outline-danger" onclick="generateRevenueByCategory()">
+                            View
+                        </button>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Tax Summary
+                        <button class="btn btn-sm btn-outline-danger" onclick="generateTaxReport()">
+                            Generate
+                        </button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-footer">
+                <button class="btn btn-danger w-100" onclick="generateFinancialReport()">
+                    <i class="bi bi-cash-coin"></i> Generate Financial Report
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Reports -->
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 border-secondary">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0"><i class="bi bi-gear"></i> Custom Reports</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <i class="bi bi-sliders" style="font-size: 3rem; color: #6c757d;"></i>
+                </div>
+                <p>Create custom reports with specific parameters and filters.</p>
+                <div class="mb-3">
+                    <label class="form-label">Report Type</label>
+                    <select class="form-select" id="customReportType">
+                        <option value="">Select Report Type</option>
+                        <option value="sales">Sales Analysis</option>
+                        <option value="inventory">Inventory Analysis</option>
+                        <option value="client">Client Analysis</option>
+                        <option value="financial">Financial Analysis</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Date Range</label>
+                    <div class="row g-2">
+                        <div class="col">
+                            <input type="date" class="form-control" id="customFromDate">
+                        </div>
+                        <div class="col">
+                            <input type="date" class="form-control" id="customToDate">
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Format</label>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="format" id="formatPdf" checked>
+                        <label class="form-check-label" for="formatPdf">PDF</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="format" id="formatExcel">
+                        <label class="form-check-label" for="formatExcel">Excel</label>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer">
+                <button class="btn btn-secondary w-100" onclick="generateCustomReport()">
+                    <i class="bi bi-magic"></i> Generate Custom Report
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Stats -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5><i class="bi bi-speedometer2"></i> Quick Statistics</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3 text-center">
+                <div class="display-4 text-primary fw-bold" id="todaySales">$0</div>
+                <small class="text-muted">Today's Sales</small>
+            </div>
+            <div class="col-md-3 text-center">
+                <div class="display-4 text-success fw-bold" id="totalStock">0</div>
+                <small class="text-muted">Total Stock Items</small>
+            </div>
+            <div class="col-md-3 text-center">
+                <div class="display-4 text-warning fw-bold" id="lowStockCount">0</div>
+                <small class="text-muted">Low Stock Items</small>
+            </div>
+            <div class="col-md-3 text-center">
+                <div class="display-4 text-danger fw-bold" id="expiringCount">0</div>
+                <small class="text-muted">Expiring Soon</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Reports -->
+<div class="card mt-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5><i class="bi bi-clock-history"></i> Recently Generated Reports</h5>
+        <button class="btn btn-sm btn-outline-secondary" onclick="clearReportHistory()">
+            <i class="bi bi-trash"></i> Clear History
+        </button>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Report Name</th>
+                        <th>Type</th>
+                        <th>Generated On</th>
+                        <th>Parameters</th>
+                        <th>Size</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="recentReports">
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-3">
+                            <i class="bi bi-file-earmark-text" style="font-size: 2rem;"></i>
+                            <p class="mt-2 mb-0">No recent reports generated</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Load quick stats
+        function loadQuickStats() {
+            // This would be API calls in a real app
+            $('#todaySales').text('$' + (Math.random() * 5000).toFixed(2));
+            $('#totalStock').text(Math.floor(Math.random() * 1000));
+            $('#lowStockCount').text(Math.floor(Math.random() * 50));
+            $('#expiringCount').text(Math.floor(Math.random() * 20));
+        }
+
+        // Report generation functions
+        function generateMonthlySalesReport() {
+            const fromDate = new Date();
+            fromDate.setMonth(fromDate.getMonth() - 1);
+
+            const params = new URLSearchParams({
+                startDate: fromDate.toISOString().split('T')[0],
+                endDate: new Date().toISOString().split('T')[0]
+            });
+
+            window.location.href = `/Reports/DownloadSalesReport?${params}`;
+        }
+
+        function generateProductPerformanceReport() {
+            alert('Product performance report generation started...');
+            // Implementation would generate report via API
+        }
+
+        function generateStockMovementReport() {
+            alert('Stock movement report generation started...');
+        }
+
+        function generateExpiredReport() {
+            window.location.href = '/Reports/Expiry?days=0';
+        }
+
+        function generateDemographicsReport() {
+            alert('Client demographics report generation started...');
+        }
+
+        function generateTopClientsReport() {
+            alert('Top clients report generation started...');
+        }
+
+        function generatePurchaseHistoryReport() {
+            alert('Purchase history report generation started...');
+        }
+
+        function generateProfitLossReport() {
+            alert('Profit & loss report generation started...');
+        }
+
+        function generateRevenueByCategory() {
+            alert('Revenue by category report generation started...');
+        }
+
+        function generateTaxReport() {
+            alert('Tax summary report generation started...');
+        }
+
+        function generateFinancialReport() {
+            alert('Financial report generation started...');
+        }
+
+        function generateClientReport() {
+            alert('Client report generation started...');
+        }
+
+        function generateCustomReport() {
+            const reportType = $('#customReportType').val();
+            const fromDate = $('#customFromDate').val();
+            const toDate = $('#customToDate').val();
+            const format = $('input[name="format"]:checked').attr('id').replace('format', '').toLowerCase();
+
+            if (!reportType) {
+                alert('Please select a report type');
+                return;
+            }
+
+            alert(`Generating ${format.toUpperCase()} report for ${reportType} from ${fromDate || 'N/A'} to ${toDate || 'N/A'}`);
+
+            // Add to recent reports
+            addToRecentReports({
+                name: `Custom ${reportType.charAt(0).toUpperCase() + reportType.slice(1)} Report`,
+                type: reportType,
+                date: new Date().toLocaleString(),
+                params: `${fromDate ? 'From: ' + fromDate : ''} ${toDate ? 'To: ' + toDate : ''}`,
+                size: '2.4 MB'
+            });
+        }
+
+        function addToRecentReports(report) {
+            const row = `
+                <tr>
+                    <td>${report.name}</td>
+                    <td><span class="badge bg-${getReportColor(report.type)}">${report.type}</span></td>
+                    <td>${report.date}</td>
+                    <td><small class="text-muted">${report.params}</small></td>
+                    <td>${report.size}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-download"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
+
+            $('#recentReports').prepend(row);
+
+            // Save to localStorage
+            saveReportToHistory(report);
+        }
+
+        function getReportColor(type) {
+            const colors = {
+                sales: 'primary',
+                inventory: 'success',
+                expiry: 'warning',
+                client: 'info',
+                financial: 'danger'
+            };
+            return colors[type] || 'secondary';
+        }
+
+        function saveReportToHistory(report) {
+            const history = JSON.parse(localStorage.getItem('reportHistory') || '[]');
+            history.unshift(report);
+            if (history.length > 10) history.pop();
+            localStorage.setItem('reportHistory', JSON.stringify(history));
+        }
+
+        function loadReportHistory() {
+            const history = JSON.parse(localStorage.getItem('reportHistory') || '[]');
+            if (history.length > 0) {
+                $('#recentReports').empty();
+                history.forEach(report => {
+                    $('#recentReports').append(`
+                        <tr>
+                            <td>${report.name}</td>
+                            <td><span class="badge bg-${getReportColor(report.type)}">${report.type}</span></td>
+                            <td>${report.date}</td>
+                            <td><small class="text-muted">${report.params}</small></td>
+                            <td>${report.size}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-download"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `);
+                });
+            }
+        }
+
+        function clearReportHistory() {
+            if (confirm('Clear all report history?')) {
+                localStorage.removeItem('reportHistory');
+                $('#recentReports').html(`
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-3">
+                            <i class="bi bi-file-earmark-text" style="font-size: 2rem;"></i>
+                            <p class="mt-2 mb-0">No recent reports generated</p>
+                        </td>
+                    </tr>
+                `);
+            }
+        }
+
+        // Initialize
+        $(document).ready(function() {
+            loadQuickStats();
+            loadReportHistory();
+
+            // Set default dates for custom report
+            const today = new Date();
+            const lastMonth = new Date();
+            lastMonth.setMonth(lastMonth.getMonth() - 1);
+
+            $('#customFromDate').val(lastMonth.toISOString().split('T')[0]);
+            $('#customToDate').val(today.toISOString().split('T')[0]);
+        });
+    </script>
+}

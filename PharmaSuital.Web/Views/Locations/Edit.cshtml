@@ -1,0 +1,219 @@
+﻿@using PharmaSuital.Models.Entities
+<!-- 4. LOCATION EDIT VIEW (Locations/Edit.cshtml) -->
+@model Location
+@{
+    ViewData["Title"] = "Edit Location";
+}
+
+<div class="row">
+    <div class="col-md-8 offset-md-2">
+        <div class="card">
+            <div class="card-header bg-warning">
+                <h4><i class="bi bi-pencil"></i> Edit Location: @Model.Name</h4>
+            </div>
+            <div class="card-body">
+                <form asp-action="Edit" method="post" id="locationForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="Id" />
+                    <input type="hidden" asp-for="CreatedAt" />
+
+                    <div class="row">
+                        <!-- Basic Information -->
+                        <div class="col-md-6">
+                            <h5 class="mb-3"><i class="bi bi-info-circle"></i> Basic Information</h5>
+
+                            <div class="mb-3">
+                                <label asp-for="Name" class="form-label">Location Name *</label>
+                                <input asp-for="Name" class="form-control" required>
+                                <span asp-validation-for="Name" class="text-danger"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Type" class="form-label">Location Type *</label>
+                                <select asp-for="Type" class="form-select" required>
+                                    <option value="">Select Type</option>
+                                    <option value="Store">Store (Retail Outlet)</option>
+                                    <option value="Warehouse">Warehouse (Storage)</option>
+                                </select>
+                                <span asp-validation-for="Type" class="text-danger"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Capacity" class="form-label">Storage Capacity</label>
+                                <div class="input-group">
+                                    <input asp-for="Capacity" class="form-control" type="number" min="1">
+                                    <span class="input-group-text">units</span>
+                                </div>
+                                <span asp-validation-for="Capacity" class="text-danger"></span>
+                                <small class="form-text text-muted">
+                                    Current usage: <span id="currentUsage">Loading...</span>
+                                </small>
+                            </div>
+
+                            <div class="mb-3 form-check">
+                                <input asp-for="IsActive" class="form-check-input">
+                                <label asp-for="IsActive" class="form-check-label">Active Location</label>
+                            </div>
+                        </div>
+
+                        <!-- Contact Information -->
+                        <div class="col-md-6">
+                            <h5 class="mb-3"><i class="bi bi-geo-alt"></i> Contact Information</h5>
+
+                            <div class="mb-3">
+                                <label asp-for="Address" class="form-label">Address</label>
+                                <textarea asp-for="Address" class="form-control" rows="3"></textarea>
+                                <span asp-validation-for="Address" class="text-danger"></span>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label asp-for="City" class="form-label">City</label>
+                                        <input asp-for="City" class="form-control">
+                                        <span asp-validation-for="City" class="text-danger"></span>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label asp-for="PostalCode" class="form-label">Postal Code</label>
+                                        <input asp-for="PostalCode" class="form-control">
+                                        <span asp-validation-for="PostalCode" class="text-danger"></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Phone" class="form-label">Phone Number</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                                    <input asp-for="Phone" class="form-control">
+                                </div>
+                                <span asp-validation-for="Phone" class="text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Current Status -->
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <h6><i class="bi bi-bar-chart"></i> Current Status</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="text-center">
+                                        <h3 id="stockCount">0</h3>
+                                        <small class="text-muted">Products in Stock</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="text-center">
+                                        <h3 id="totalUnits">0</h3>
+                                        <small class="text-muted">Total Units</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="text-center">
+                                        <div class="progress" style="height: 20px;">
+                                            <div id="capacityBar" class="progress-bar"
+                                                 role="progressbar" style="width: 0%"></div>
+                                        </div>
+                                        <small class="text-muted">Capacity Usage</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Timestamps -->
+                    <div class="alert alert-info mt-4">
+                        <i class="bi bi-clock-history"></i>
+                        <small>
+                            Created: @Model.CreatedAt.ToString("MMMM dd, yyyy HH:mm") |
+                            Last Updated: @DateTime.UtcNow.ToString("MMMM dd, yyyy HH:mm")
+                        </small>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="row mt-4">
+                        <div class="col-md-12">
+                            <div class="d-flex justify-content-between">
+                                <a asp-action="Details" asp-route-id="@Model.Id"
+                                   class="btn btn-outline-secondary">
+                                    <i class="bi bi-eye"></i> View Details
+                                </a>
+                                <div>
+                                    <a asp-action="Index" class="btn btn-outline-secondary me-2">
+                                        <i class="bi bi-x-circle"></i> Cancel
+                                    </a>
+                                    <button type="submit" class="btn btn-warning">
+                                        <i class="bi bi-check-circle"></i> Update Location
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Load current stock statistics
+        function loadLocationStats() {
+            const locationId = @Model.Id;
+
+            // This would typically make an API call
+            // For demo, we'll use sample data
+            setTimeout(() => {
+                const stockCount = 42; // Sample data
+                const totalUnits = 1250; // Sample data
+                const capacity = @Model.Capacity;
+                const usagePercentage = Math.min((totalUnits / capacity) * 100, 100);
+
+                $('#stockCount').text(stockCount);
+                $('#totalUnits').text(totalUnits.toLocaleString());
+                $('#currentUsage').text(`${totalUnits.toLocaleString()} / ${capacity.toLocaleString()} units`);
+
+                // Update capacity bar
+                const capacityBar = $('#capacityBar');
+                capacityBar.css('width', usagePercentage + '%');
+                capacityBar.text(Math.round(usagePercentage) + '%');
+
+                // Color code based on usage
+                if (usagePercentage >= 90) {
+                    capacityBar.removeClass('bg-success bg-warning').addClass('bg-danger');
+                } else if (usagePercentage >= 70) {
+                    capacityBar.removeClass('bg-success bg-danger').addClass('bg-warning');
+                } else {
+                    capacityBar.removeClass('bg-warning bg-danger').addClass('bg-success');
+                }
+            }, 500);
+        }
+
+        // Form validation
+        $('#locationForm').on('submit', function(e) {
+            const capacity = parseInt($('#Capacity').val()) || 0;
+            if (capacity < 1) {
+                e.preventDefault();
+                alert('Capacity must be at least 1 unit.');
+                return false;
+            }
+
+            if (!confirm('Are you sure you want to update this location?')) {
+                e.preventDefault();
+                return false;
+            }
+
+            return true;
+        });
+
+        // Initialize
+        $(document).ready(function() {
+            loadLocationStats();
+        });
+    </script>
+}

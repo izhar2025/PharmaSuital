@@ -1,0 +1,18 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Build
+bin/
+obj/
+
+# Local configuration
+appsettings.local.json
+
+# Publish
+Properties/PublishProfiles/
+
+# Runtime uploads
+wwwroot/uploads/*
+wwwroot/invoices/*
