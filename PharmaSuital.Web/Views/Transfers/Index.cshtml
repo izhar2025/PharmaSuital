@@ -1,6 +1,7 @@
 ﻿@using PharmaSuital.Models.Entities
+@using PharmaSuital.Models.ViewModels
 <!-- 1. TRANSFERS INDEX VIEW (Transfers/Index.cshtml) -->
-@model IEnumerable<StockTransfer>
+@model PagedResult<StockTransfer>
 @{
     ViewData["Title"] = "Stock Transfers";
 }
@@ -28,7 +29,7 @@
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h5 class="card-title">Total Transfers</h5>
-                        <h2 class="mb-0">@Model.Count()</h2>
+                        <h2 class="mb-0">@Model.TotalCount</h2>
                     </div>
                     <i class="bi bi-arrow-left-right" style="font-size: 2rem;"></i>
                 </div>
@@ -41,8 +42,8 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h5 class="card-title">Pending</h5>
-                        <h2 class="mb-0">@Model.Count(t => t.Status == "Pending")</h2>
+                        <h5 class="card-title">Pending (this page)</h5>
+                        <h2 class="mb-0">@Model.Items.Count(t => t.Status == "Pending")</h2>
                     </div>
                     <i class="bi bi-clock" style="font-size: 2rem;"></i>
                 </div>
@@ -55,8 +56,8 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h5 class="card-title">Completed</h5>
-                        <h2 class="mb-0">@Model.Count(t => t.Status == "Completed")</h2>
+                        <h5 class="card-title">Completed (this page)</h5>
+                        <h2 class="mb-0">@Model.Items.Count(t => t.Status == "Completed")</h2>
                     </div>
                     <i class="bi bi-check-circle" style="font-size: 2rem;"></i>
                 </div>
@@ -69,8 +70,8 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h5 class="card-title">Rejected</h5>
-                        <h2 class="mb-0">@Model.Count(t => t.Status == "Rejected")</h2>
+                        <h5 class="card-title">Rejected (this page)</h5>
+                        <h2 class="mb-0">@Model.Items.Count(t => t.Status == "Rejected")</h2>
                     </div>
                     <i class="bi bi-x-circle" style="font-size: 2rem;"></i>
                 </div>
@@ -128,7 +129,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var transfer in Model.OrderByDescending(t => t.InitiatedAt))
+                    @foreach (var transfer in Model.Items)
                     {
                         <tr>
                             <td>
@@ -219,7 +220,7 @@
                         </tr>
                     }
 
-                    @if (!Model.Any())
+                    @if (!Model.Items.Any())
                     {
                         <tr>
                             <td colspan="8" class="text-center py-5">
@@ -237,6 +238,7 @@
                 </tbody>
             </table>
         </div>
+        @await Html.PartialAsync("_Pager", new PagerModel(Model.PageNumber, Model.TotalPages))
     </div>
 </div>
 
@@ -247,7 +249,7 @@
     </div>
     <div class="card-body">
         <div class="timeline">
-            @foreach (var transfer in Model.OrderByDescending(t => t.InitiatedAt).Take(5))
+            @foreach (var transfer in Model.Items.Take(5))
             {
                 <div class="timeline-item">
                     <div class="timeline-marker @(transfer.Status == "Completed" ? "bg-success" :

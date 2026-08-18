@@ -1,6 +1,7 @@
 ﻿@using PharmaSuital.Models.Entities
+@using PharmaSuital.Models.ViewModels
 <!-- 3. CLIENT EDIT VIEW (Clients/Edit.cshtml) -->
-@model Client
+@model ClientCreateEditViewModel
 @{
     ViewData["Title"] = "Edit Client";
     var clients = ViewBag.Clients as IEnumerable<Client>;
@@ -16,7 +17,6 @@
                 <form asp-action="Edit" method="post" id="clientForm">
                     @Html.AntiForgeryToken()
                     <input type="hidden" asp-for="Id" />
-                    <input type="hidden" asp-for="CreatedAt" />
 
                     <div class="row">
                         <!-- Personal Information -->
@@ -179,14 +179,14 @@
                                 <div class="col-md-6">
                                     <div class="mb-2">
                                         <small class="text-muted">Created</small>
-                                        <p class="mb-0">@Model.CreatedAt.ToString("MMMM dd, yyyy HH:mm")</p>
+                                        <p class="mb-0">@(((DateTime?)ViewBag.CreatedAt)?.ToString("MMMM dd, yyyy HH:mm") ?? "-")</p>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
                                     <div class="mb-2">
                                         <small class="text-muted">Last Updated</small>
                                         <p class="mb-0">
-                                            @(Model.UpdatedAt?.ToString("MMMM dd, yyyy HH:mm") ?? "Never")
+                                            @(((DateTime?)ViewBag.UpdatedAt)?.ToString("MMMM dd, yyyy HH:mm") ?? "Never")
                                         </p>
                                     </div>
                                 </div>

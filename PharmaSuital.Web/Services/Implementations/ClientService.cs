@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PharmaSuital.Data;
 using PharmaSuital.Models.Entities;
+using PharmaSuital.Models.ViewModels;
 using PharmaSuital.Web.Services.Interfaces;
 
 namespace PharmaSuital.Web.Services.Implementations
@@ -11,10 +12,12 @@ namespace PharmaSuital.Web.Services.Implementations
     public class ClientService : IClientService
     {
         private readonly ApplicationDbContext _context;
+        private readonly ILogger<ClientService> _logger;
 
-        public ClientService(ApplicationDbContext context)
+        public ClientService(ApplicationDbContext context, ILogger<ClientService> logger)
         {
             _context = context;
+            _logger = logger;
         }
 
         public async Task<IEnumerable<Client>> GetAllClientsAsync()
@@ -25,6 +28,41 @@ namespace PharmaSuital.Web.Services.Implementations
                 .OrderBy(c => c.LastName)
                 .ThenBy(c => c.FirstName)
                 .ToListAsync();
+        }
+
+        public async Task<PagedResult<Client>> GetClientsPagedAsync(int pageNumber, int pageSize, string searchTerm = null)
+        {
+            pageNumber = Math.Max(pageNumber, 1);
+            pageSize = Math.Clamp(pageSize, 1, 200);
+
+            var query = _context.Clients
+                .Include(c => c.ReferredBy)
+                .Where(c => c.IsActive);
+
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                query = query.Where(c =>
+                    c.FirstName.Contains(searchTerm) ||
+                    c.LastName.Contains(searchTerm) ||
+                    c.Phone.Contains(searchTerm) ||
+                    c.Email.Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+            var items = await query
+                .OrderBy(c => c.LastName)
+                .ThenBy(c => c.FirstName)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return new PagedResult<Client>
+            {
+                Items = items,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
         }
 
         public async Task<Client> GetClientByIdAsync(int id)
@@ -56,8 +94,9 @@ namespace PharmaSuital.Web.Services.Implementations
                 await _context.SaveChangesAsync();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to create Client {Phone}", client.Phone);
                 return false;
             }
         }
@@ -71,8 +110,9 @@ namespace PharmaSuital.Web.Services.Implementations
                 await _context.SaveChangesAsync();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to update Client {ClientId}", client.Id);
                 return false;
             }
         }
@@ -89,8 +129,9 @@ namespace PharmaSuital.Web.Services.Implementations
                 await _context.SaveChangesAsync();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to delete Client {ClientId}", id);
                 return false;
             }
         }

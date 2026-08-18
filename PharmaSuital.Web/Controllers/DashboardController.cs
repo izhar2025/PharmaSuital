@@ -35,6 +35,7 @@ namespace PharmaSuital.Web.Controllers
 
         // POST: /Dashboard/ResolveAlert
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> ResolveAlert(int id)
         {
             var result = await _alertService.ResolveAlertAsync(id);

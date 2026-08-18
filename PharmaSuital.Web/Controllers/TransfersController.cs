@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using PharmaSuital.Models.Entities;
+using PharmaSuital.Models.ViewModels;
 using PharmaSuital.Web.Services.Interfaces;
 
 namespace PharmaSuital.Web.Controllers
@@ -30,10 +31,10 @@ namespace PharmaSuital.Web.Controllers
         }
 
         // GET: /Transfers
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(int pageNumber = 1)
         {
-            var transfers = await _transferService.GetAllTransfersAsync();
-            return View(transfers);
+            var result = await _transferService.GetTransfersPagedAsync(pageNumber, 20);
+            return View(result);
         }
 
         // GET: /Transfers/Pending
@@ -61,21 +62,27 @@ namespace PharmaSuital.Web.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin,StoreManager,WarehouseStaff")]
-        public async Task<IActionResult> Create(StockTransfer transfer)
+        public async Task<IActionResult> Create(StockTransferCreateViewModel model)
         {
-           // ModelState.Remove("ApprovedByUserId");
-            ModelState.Remove("InitiatedByUserId");
-            ModelState.Remove("Notes");
             if (ModelState.IsValid)
             {
-                if (transfer.FromLocationId == transfer.ToLocationId)
+                if (model.FromLocationId == model.ToLocationId)
                 {
                     ModelState.AddModelError("", "Source and destination locations must be different.");
                 }
                 else
                 {
                     var user = await _userManager.GetUserAsync(User);
-                    transfer.InitiatedByUserId = user.Id;
+                    var transfer = new StockTransfer
+                    {
+                        ProductId = model.ProductId,
+                        FromLocationId = model.FromLocationId,
+                        ToLocationId = model.ToLocationId,
+                        Quantity = model.Quantity,
+                        Reason = model.Reason,
+                        Notes = model.Notes,
+                        InitiatedByUserId = user.Id
+                    };
 
                     var result = await _transferService.CreateTransferAsync(transfer);
                     if (result)
@@ -93,7 +100,7 @@ namespace PharmaSuital.Web.Controllers
             ViewBag.Products = products;
             ViewBag.Locations = locations;
 
-            return View(transfer);
+            return View(model);
         }
 
         // POST: /Transfers/Approve/5

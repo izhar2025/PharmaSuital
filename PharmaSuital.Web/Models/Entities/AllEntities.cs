@@ -118,6 +118,11 @@ namespace PharmaSuital.Models.Entities
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+        // Concurrency token: prevents lost updates when two sales/transfers deduct
+        // from the same batch at the same time.
+        [Timestamp]
+        public byte[] RowVersion { get; set; }
+
         // Navigation
         [ForeignKey("ProductId")]
         public virtual Product Product { get; set; }
@@ -180,6 +185,11 @@ namespace PharmaSuital.Models.Entities
         public int Quantity { get; set; }
 
         public DateTime LastUpdated { get; set; } = DateTime.UtcNow;
+
+        // Concurrency token: prevents lost updates when two sales/transfers/adjustments
+        // deduct from the same stock row at the same time.
+        [Timestamp]
+        public byte[] RowVersion { get; set; }
 
         // Navigation
         [ForeignKey("ProductId")]

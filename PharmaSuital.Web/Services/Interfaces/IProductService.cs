@@ -1,4 +1,5 @@
 ﻿using PharmaSuital.Models.Entities;
+using PharmaSuital.Models.ViewModels;
 
 namespace PharmaSuital.Web.Services.Interfaces
 {
@@ -6,6 +7,7 @@ namespace PharmaSuital.Web.Services.Interfaces
     public interface IProductService
     {
         Task<IEnumerable<Product>> GetAllProductsAsync();
+        Task<PagedResult<Product>> GetProductsPagedAsync(int pageNumber, int pageSize, string searchTerm = null);
         Task<Product> GetProductByIdAsync(int id);
         Task<Product> GetProductBySkuAsync(string sku);
         Task<bool> CreateProductAsync(Product product);

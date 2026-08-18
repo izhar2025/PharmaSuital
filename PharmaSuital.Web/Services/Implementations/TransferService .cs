@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PharmaSuital.Data;
 using PharmaSuital.Models.Entities;
+using PharmaSuital.Models.ViewModels;
 using PharmaSuital.Web.Services.Interfaces;
 
 namespace PharmaSuital.Web.Services.Implementations
@@ -12,11 +13,13 @@ namespace PharmaSuital.Web.Services.Implementations
     {
         private readonly ApplicationDbContext _context;
         private readonly IStockService _stockService;
+        private readonly ILogger<TransferService> _logger;
 
-        public TransferService(ApplicationDbContext context, IStockService stockService)
+        public TransferService(ApplicationDbContext context, IStockService stockService, ILogger<TransferService> logger)
         {
             _context = context;
             _stockService = stockService;
+            _logger = logger;
         }
 
         public async Task<IEnumerable<StockTransfer>> GetAllTransfersAsync()
@@ -29,6 +32,35 @@ namespace PharmaSuital.Web.Services.Implementations
                 .Include(t => t.ApprovedBy)
                 .OrderByDescending(t => t.InitiatedAt)
                 .ToListAsync();
+        }
+
+        public async Task<PagedResult<StockTransfer>> GetTransfersPagedAsync(int pageNumber, int pageSize)
+        {
+            pageNumber = Math.Max(pageNumber, 1);
+            pageSize = Math.Clamp(pageSize, 1, 200);
+
+            var query = _context.StockTransfers
+                .Include(t => t.Product)
+                .Include(t => t.FromLocation)
+                .Include(t => t.ToLocation)
+                .Include(t => t.InitiatedBy)
+                .Include(t => t.ApprovedBy)
+                .AsQueryable();
+
+            var totalCount = await query.CountAsync();
+            var items = await query
+                .OrderByDescending(t => t.InitiatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return new PagedResult<StockTransfer>
+            {
+                Items = items,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
         }
 
         public async Task<StockTransfer> GetTransferByIdAsync(int id)
@@ -133,14 +165,24 @@ namespace PharmaSuital.Web.Services.Implementations
                     transfer.FromLocationId,
                     transfer.Quantity);
 
-                if (!deducted) return false;
+                if (!deducted)
+                {
+                    await transaction.RollbackAsync();
+                    return false;
+                }
 
                 // Add to destination location
-                await _stockService.AdjustStockAsync(
+                var added = await _stockService.AdjustStockAsync(
                     transfer.ProductId,
                     transfer.ToLocationId,
                     transfer.Quantity,
                     $"Transfer from {transfer.FromLocation.Name}");
+
+                if (!added)
+                {
+                    await transaction.RollbackAsync();
+                    return false;
+                }
 
                 transfer.Status = "Completed";
                 transfer.CompletedAt = DateTime.UtcNow;
@@ -149,8 +191,15 @@ namespace PharmaSuital.Web.Services.Implementations
                 await transaction.CommitAsync();
                 return true;
             }
-            catch
+            catch (DbUpdateConcurrencyException ex)
             {
+                _logger.LogWarning(ex, "Concurrency conflict completing Transfer {TransferId}", transferId);
+                await transaction.RollbackAsync();
+                return false;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to complete Transfer {TransferId}", transferId);
                 await transaction.RollbackAsync();
                 return false;
             }

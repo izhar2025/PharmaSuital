@@ -1,6 +1,7 @@
 ﻿@using PharmaSuital.Models.Entities
+@using PharmaSuital.Models.ViewModels
 <!-- 2. TRANSFERS CREATE VIEW (Transfers/Create.cshtml) -->
-@model StockTransfer
+@model StockTransferCreateViewModel
 @{
     ViewData["Title"] = "Create Stock Transfer";
     var products = ViewBag.Products as IEnumerable<Product>;

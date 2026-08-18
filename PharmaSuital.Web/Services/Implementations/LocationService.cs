@@ -11,10 +11,12 @@ namespace PharmaSuital.Web.Services.Implementations
     public class LocationService : ILocationService
     {
         private readonly ApplicationDbContext _context;
+        private readonly ILogger<LocationService> _logger;
 
-        public LocationService(ApplicationDbContext context)
+        public LocationService(ApplicationDbContext context, ILogger<LocationService> logger)
         {
             _context = context;
+            _logger = logger;
         }
 
         public async Task<IEnumerable<Location>> GetAllLocationsAsync()
@@ -49,8 +51,9 @@ namespace PharmaSuital.Web.Services.Implementations
                 await _context.SaveChangesAsync();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to create Location {LocationName}", location.Name);
                 return false;
             }
         }
@@ -63,8 +66,9 @@ namespace PharmaSuital.Web.Services.Implementations
                 await _context.SaveChangesAsync();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to update Location {LocationId}", location.Id);
                 return false;
             }
         }
@@ -84,8 +88,9 @@ namespace PharmaSuital.Web.Services.Implementations
                 await _context.SaveChangesAsync();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to delete Location {LocationId}", id);
                 return false;
             }
         }

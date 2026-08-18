@@ -12,11 +12,13 @@ namespace PharmaSuital.Web.Services.Implementations
     {
         private readonly ApplicationDbContext _context;
         private readonly IAlertService _alertService;
+        private readonly ILogger<StockService> _logger;
 
-        public StockService(ApplicationDbContext context, IAlertService alertService)
+        public StockService(ApplicationDbContext context, IAlertService alertService, ILogger<StockService> logger)
         {
             _context = context;
             _alertService = alertService;
+            _logger = logger;
         }
 
         public async Task<Stock> GetStockAsync(int productId, int locationId)
@@ -74,8 +76,14 @@ namespace PharmaSuital.Web.Services.Implementations
                 await CheckAndCreateAlertsAsync();
                 return true;
             }
-            catch
+            catch (DbUpdateConcurrencyException ex)
             {
+                _logger.LogWarning(ex, "Concurrency conflict adding stock for Product {ProductId} at Location {LocationId}", stock.ProductId, stock.LocationId);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to add stock for Product {ProductId} at Location {LocationId}", stock.ProductId, stock.LocationId);
                 return false;
             }
         }
@@ -90,8 +98,14 @@ namespace PharmaSuital.Web.Services.Implementations
                 await CheckAndCreateAlertsAsync();
                 return true;
             }
-            catch
+            catch (DbUpdateConcurrencyException ex)
             {
+                _logger.LogWarning(ex, "Concurrency conflict updating Stock {StockId}", stock.Id);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to update Stock {StockId}", stock.Id);
                 return false;
             }
         }
@@ -122,8 +136,14 @@ namespace PharmaSuital.Web.Services.Implementations
                 await CheckAndCreateAlertsAsync();
                 return true;
             }
-            catch
+            catch (DbUpdateConcurrencyException ex)
             {
+                _logger.LogWarning(ex, "Concurrency conflict adjusting stock for Product {ProductId} at Location {LocationId}", productId, locationId);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to adjust stock for Product {ProductId} at Location {LocationId}, Reason: {Reason}", productId, locationId, reason);
                 return false;
             }
         }
@@ -153,8 +173,14 @@ namespace PharmaSuital.Web.Services.Implementations
                 await CheckAndCreateAlertsAsync();
                 return true;
             }
-            catch
+            catch (DbUpdateConcurrencyException ex)
             {
+                _logger.LogWarning(ex, "Concurrency conflict deducting {Quantity} of Product {ProductId} at Location {LocationId} (BatchId {BatchId})", quantity, productId, locationId, batchId);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to deduct {Quantity} of Product {ProductId} at Location {LocationId} (BatchId {BatchId})", quantity, productId, locationId, batchId);
                 return false;
             }
         }

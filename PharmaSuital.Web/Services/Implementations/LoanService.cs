@@ -8,11 +8,13 @@ namespace PharmaSuital.Services.Implementations
     public class LoanService : ILoanService
     {
         private readonly ApplicationDbContext _context;
+        private readonly ILogger<LoanService> _logger;
         private const decimal MAX_DEBT_LIMIT = 5000.00m; // Configurable
 
-        public LoanService(ApplicationDbContext context)
+        public LoanService(ApplicationDbContext context, ILogger<LoanService> logger)
         {
             _context = context;
+            _logger = logger;
         }
 
         public async Task<LoanSale> CreateLoanAsync(LoanSale loan)
@@ -49,8 +51,9 @@ namespace PharmaSuital.Services.Implementations
 
                 return loan;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to create loan for Client {ClientId}, Sale {SaleId}", loan.ClientId, loan.SaleId);
                 return null;
             }
         }
@@ -111,6 +114,18 @@ namespace PharmaSuital.Services.Implementations
                 if (loan == null || loan.Status != "Active")
                     return false;
 
+                if (payment.Amount <= 0)
+                {
+                    _logger.LogWarning("Rejected loan payment for LoanSale {LoanSaleId}: non-positive amount {Amount}", payment.LoanSaleId, payment.Amount);
+                    return false;
+                }
+
+                if (payment.Amount > loan.RemainingAmount)
+                {
+                    _logger.LogWarning("Rejected loan payment for LoanSale {LoanSaleId}: amount {Amount} exceeds remaining balance {RemainingAmount}", payment.LoanSaleId, payment.Amount, loan.RemainingAmount);
+                    return false;
+                }
+
                 // Add payment
                 payment.PaymentDate = DateTime.UtcNow;
                 _context.LoanPayments.Add(payment);
@@ -130,8 +145,15 @@ namespace PharmaSuital.Services.Implementations
                 await transaction.CommitAsync();
                 return true;
             }
-            catch
+            catch (DbUpdateConcurrencyException ex)
             {
+                _logger.LogWarning(ex, "Concurrency conflict recording payment for LoanSale {LoanSaleId}", payment.LoanSaleId);
+                await transaction.RollbackAsync();
+                return false;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to record payment for LoanSale {LoanSaleId}", payment.LoanSaleId);
                 await transaction.RollbackAsync();
                 return false;
             }

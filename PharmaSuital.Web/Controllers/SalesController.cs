@@ -44,22 +44,16 @@ namespace PharmaSuital.Web.Controllers
         }
 
         // GET: /Sales
-        public async Task<IActionResult> Index(DateTime? startDate, DateTime? endDate)
+        public async Task<IActionResult> Index(DateTime? startDate, DateTime? endDate, int pageNumber = 1)
         {
-            IEnumerable<Sale> sales;
-
             if (startDate.HasValue && endDate.HasValue)
             {
-                sales = await _saleService.GetSalesByDateRangeAsync(startDate.Value, endDate.Value);
                 ViewBag.StartDate = startDate.Value.ToString("yyyy-MM-dd");
                 ViewBag.EndDate = endDate.Value.ToString("yyyy-MM-dd");
             }
-            else
-            {
-                sales = await _saleService.GetAllSalesAsync();
-            }
 
-            return View(sales);
+            var result = await _saleService.GetSalesPagedAsync(pageNumber, 20, startDate, endDate);
+            return View(result);
         }
 
         // GET: /Sales/Details/5
@@ -73,18 +67,20 @@ namespace PharmaSuital.Web.Controllers
             return View(sale);
         }
 
+        // Reloads the Products/Locations/Clients dropdowns used by the POS Create view — needed both
+        // on the initial GET and when redisplaying the form after a failed POST.
+        private async Task PopulateSaleFormDropdownsAsync()
+        {
+            ViewBag.Products = await _productService.GetAllProductsAsync();
+            ViewBag.Locations = await _locationService.GetAllLocationsAsync();
+            ViewBag.Clients = await _clientService.GetAllClientsAsync();
+        }
+
         // GET: /Sales/Create (POS Interface)
         [Authorize(Roles = "Admin,Pharmacist")]
         public async Task<IActionResult> Create()
         {
-            var products = await _productService.GetAllProductsAsync();
-            var locations = await _locationService.GetAllLocationsAsync();
-            var clients = await _clientService.GetAllClientsAsync();
-
-            ViewBag.Products = products;
-            ViewBag.Locations = locations;
-            ViewBag.Clients = clients;
-
+            await PopulateSaleFormDropdownsAsync();
             return View();
         }
 
@@ -92,94 +88,94 @@ namespace PharmaSuital.Web.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin,Pharmacist")]
-        public async Task<IActionResult> Create(Sale sale, List<SaleItemViewModel> items, IFormFile? prescriptionImage)
+        public async Task<IActionResult> Create(SaleCreateViewModel sale, List<SaleItemViewModel> items, IFormFile? prescriptionImage)
         {
-            ModelState.Remove("sale.SoldByUserId");
-            ModelState.Remove("sale.InvoiceNumber");
             if ( ModelState.IsValid && items != null && items.Any())
             {
                 var user = await _userManager.GetUserAsync(User);
-                sale.SoldByUserId = user.Id;
+                var saleEntity = sale.ToSaleEntity();
+                saleEntity.SoldByUserId = user.Id;
 
-                // Handle prescription image upload
+                // Handle prescription image upload. The filename token is independent of the invoice
+                // number (which is generated atomically inside CreateSaleAsync), so a rejected/retried
+                // sale never orphans an uploaded file under a mismatched invoice number.
                 if (prescriptionImage != null)
                 {
-                    var invoiceNumber = await _saleService.GenerateInvoiceNumberAsync();
-                    var imagePath = await _fileService.SavePrescriptionImageAsync(prescriptionImage, invoiceNumber);
+                    var uniqueToken = Guid.NewGuid().ToString("N");
+                    var imagePath = await _fileService.SavePrescriptionImageAsync(prescriptionImage, uniqueToken);
                     if (imagePath != null)
                     {
-                        sale.PrescriptionImagePath = imagePath;
-                        sale.HasPrescription = true;
+                        saleEntity.PrescriptionImagePath = imagePath;
+                        saleEntity.HasPrescription = true;
                     }
                 }
 
-                var result = await _saleService.CreateSaleAsync(sale, items);
-                if (result)
+                var (success, invoiceNumber) = await _saleService.CreateSaleAsync(saleEntity, items);
+                if (success)
                 {
                     TempData["Success"] = "Sale completed successfully!";
-                    return RedirectToAction("Invoice", new { invoiceNumber = sale.InvoiceNumber });
+                    return RedirectToAction("Invoice", new { invoiceNumber });
                 }
                 ModelState.AddModelError("", "Failed to create sale. Check stock availability.");
             }
 
-            var products = await _productService.GetAllProductsAsync();
-            var locations = await _locationService.GetAllLocationsAsync();
-            var clients = await _clientService.GetAllClientsAsync();
-
-            ViewBag.Products = products;
-            ViewBag.Locations = locations;
-            ViewBag.Clients = clients;
-
+            await PopulateSaleFormDropdownsAsync();
             return View();
         }
 
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin,Pharmacist")]
-        public async Task<IActionResult> CreateWithLoan(Sale sale, List<SaleItemViewModel> items,
+        public async Task<IActionResult> CreateWithLoan(SaleCreateViewModel sale, List<SaleItemViewModel> items,
     bool isLoan, int? numberOfInstallments, DateTime? dueDate, decimal? interestRate)
         {
+            if (!ModelState.IsValid || items == null || !items.Any())
+            {
+                TempData["Error"] = "Please provide valid sale details.";
+                return RedirectToAction("Create");
+            }
+
             if (isLoan && !sale.ClientId.HasValue)
             {
                 TempData["Error"] = "Loan sales require a registered client!";
                 return RedirectToAction("Create");
             }
 
-            // Create sale first
             var user = await _userManager.GetUserAsync(User);
-            sale.SoldByUserId = user.Id;
-            sale.IsLoan = isLoan;
+            var saleEntity = sale.ToSaleEntity();
+            saleEntity.SoldByUserId = user.Id;
 
-            var saleCreated = await _saleService.CreateSaleAsync(sale, items);
-            if (!saleCreated)
-            {
-                TempData["Error"] = "Failed to create sale.";
-                return RedirectToAction("Create");
-            }
-
-            // Create loan if applicable
+            // Sale creation, stock deduction, and loan eligibility/creation all happen inside a single
+            // transaction in CreateSaleAsync — if the loan is rejected, the sale never persists either.
+            LoanSale loan = null;
             if (isLoan)
             {
-                var loan = new LoanSale
+                loan = new LoanSale
                 {
-                    SaleId = sale.Id,
-                    ClientId = sale.ClientId.Value,
-                    TotalAmount = sale.TotalAmount,
+                    ClientId = sale.ClientId!.Value,
                     DueDate = dueDate,
                     InterestRate = interestRate,
                     NumberOfInstallments = numberOfInstallments,
                     ApprovedByUserId = user.Id,
                     ApprovedAt = DateTime.UtcNow
                 };
+            }
 
-                await _loanService.CreateLoanAsync(loan);
+            var (success, invoiceNumber) = await _saleService.CreateSaleAsync(saleEntity, items, loan);
+            if (!success)
+            {
+                TempData["Error"] = isLoan
+                    ? "Failed to create sale: client is not eligible for a loan of this amount, or stock is unavailable."
+                    : "Failed to create sale. Check stock availability.";
+                return RedirectToAction("Create");
             }
 
             TempData["Success"] = isLoan ?
                 "Sale created with loan successfully!" :
                 "Sale completed successfully!";
 
-            return RedirectToAction("Invoice", new { invoiceNumber = sale.InvoiceNumber });
+            return RedirectToAction("Invoice", new { invoiceNumber });
         }
 
 

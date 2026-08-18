@@ -12,11 +12,13 @@ namespace PharmaSuital.Web.Services.Implementations
     {
         private readonly ApplicationDbContext _context;
         private readonly IConfiguration _configuration;
+        private readonly ILogger<AlertService> _logger;
 
-        public AlertService(ApplicationDbContext context, IConfiguration configuration)
+        public AlertService(ApplicationDbContext context, IConfiguration configuration, ILogger<AlertService> logger)
         {
             _context = context;
             _configuration = configuration;
+            _logger = logger;
         }
 
         public async Task<IEnumerable<StockAlert>> GetActiveAlertsAsync()
@@ -47,8 +49,9 @@ namespace PharmaSuital.Web.Services.Implementations
                 await _context.SaveChangesAsync();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to create alert for Product {ProductId} at Location {LocationId}", alert.ProductId, alert.LocationId);
                 return false;
             }
         }
@@ -65,8 +68,9 @@ namespace PharmaSuital.Web.Services.Implementations
                 await _context.SaveChangesAsync();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to resolve Alert {AlertId}", alertId);
                 return false;
             }
         }
