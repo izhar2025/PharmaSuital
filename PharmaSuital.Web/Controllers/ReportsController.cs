@@ -24,19 +24,22 @@ namespace PharmaSuital.Web.Controllers
         private readonly IProductService _productService;
         private readonly ILocationService _locationService;
         private readonly IClientService _clientService;
+        private readonly ILoanService _loanService;
 
         public ReportsController(
             IReportService reportService,
             ISaleService saleService,
             IProductService productService,
             ILocationService locationService,
-            IClientService clientService)
+            IClientService clientService,
+            ILoanService loanService)
         {
             _reportService = reportService;
             _saleService = saleService;
             _productService = productService;
             _locationService = locationService;
             _clientService = clientService;
+            _loanService = loanService;
         }
 
         // GET: /Reports
@@ -172,6 +175,32 @@ namespace PharmaSuital.Web.Controllers
         {
             var pdfBytes = await _reportService.GenerateClientReportAsync();
             return File(pdfBytes, "application/pdf", $"ClientReport_{DateTime.UtcNow:yyyyMMdd}.pdf");
+        }
+
+        // GET: /Reports/Loans
+        [Authorize(Roles = "Admin,Pharmacist")]
+        public async Task<IActionResult> Loans(string status, int pageNumber = 1)
+        {
+            var loansPage = await _loanService.GetLoansPagedAsync(pageNumber, 20, status);
+            var summary = await _loanService.GetLoanSummaryAsync(status);
+
+            var model = new LoanReportViewModel
+            {
+                Loans = loansPage,
+                TotalOutstandingLoans = summary.TotalOutstandingLoans,
+                TotalOutstandingAmount = summary.TotalOutstandingAmount,
+                OverdueCount = summary.OverdueCount,
+                Status = status
+            };
+
+            return View(model);
+        }
+
+        [Authorize(Roles = "Admin,Pharmacist")]
+        public async Task<IActionResult> DownloadLoanReport(string status = null)
+        {
+            var pdfBytes = await _reportService.GenerateLoanReportAsync(status);
+            return File(pdfBytes, "application/pdf", $"LoanReport_{DateTime.UtcNow:yyyyMMdd}.pdf");
         }
 
         [Authorize(Roles = "Admin,StoreManager")]

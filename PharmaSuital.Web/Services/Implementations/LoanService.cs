@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PharmaSuital.Data;
 using PharmaSuital.Models.Entities;
+using PharmaSuital.Models.ViewModels;
 using PharmaSuital.Web.Services.Interfaces;
 
 namespace PharmaSuital.Services.Implementations
@@ -191,6 +192,53 @@ namespace PharmaSuital.Services.Implementations
             loan.RemainingAmount = 0;
             await _context.SaveChangesAsync();
             return true;
+        }
+
+        public async Task<PagedResult<LoanSale>> GetLoansPagedAsync(int pageNumber, int pageSize, string status = null)
+        {
+            pageNumber = Math.Max(pageNumber, 1);
+            pageSize = Math.Clamp(pageSize, 1, 200);
+
+            var query = _context.LoanSales
+                .Include(l => l.Sale)
+                .Include(l => l.Client)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                query = query.Where(l => l.Status == status);
+            }
+
+            var totalCount = await query.CountAsync();
+            var items = await query
+                .OrderByDescending(l => l.LoanDate)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return new PagedResult<LoanSale>
+            {
+                Items = items,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
+        public async Task<(int TotalOutstandingLoans, decimal TotalOutstandingAmount, int OverdueCount)> GetLoanSummaryAsync(string status = null)
+        {
+            var query = _context.LoanSales.AsQueryable();
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                query = query.Where(l => l.Status == status);
+            }
+
+            var loans = await query.ToListAsync();
+            var outstanding = loans.Where(l => l.Status == "Active" || l.Status == "Overdue").ToList();
+            var overdueCount = loans.Count(l => l.Status == "Overdue" ||
+                (l.Status == "Active" && l.DueDate.HasValue && l.DueDate < DateTime.UtcNow));
+
+            return (outstanding.Count, outstanding.Sum(l => l.RemainingAmount), overdueCount);
         }
     }
 }

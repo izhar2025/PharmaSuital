@@ -1,0 +1,162 @@
+@using PharmaSuital.Models.ViewModels
+<!-- LOAN REPORTS VIEW (Reports/Loans.cshtml) -->
+@model LoanReportViewModel
+@{
+    ViewData["Title"] = "Loan Reports";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1><i class="bi bi-calendar-check"></i> Loan Reports</h1>
+        <p class="text-muted">Track credit sales, balances, and overdue accounts</p>
+    </div>
+    <div>
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> All Reports
+        </a>
+    </div>
+</div>
+
+<!-- Status Filter -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-8">
+                <label class="form-label">Status</label>
+                <select name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    <option value="Active" selected="@(Model.Status == "Active")">Active</option>
+                    <option value="Overdue" selected="@(Model.Status == "Overdue")">Overdue</option>
+                    <option value="Paid" selected="@(Model.Status == "Paid")">Paid</option>
+                    <option value="Defaulted" selected="@(Model.Status == "Defaulted")">Defaulted</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-filter"></i> Apply
+                </button>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <a asp-action="Loans" class="btn btn-outline-secondary w-100">
+                    <i class="bi bi-x-circle"></i> Clear
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Summary -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Outstanding Loans</h5>
+                        <h2 class="mb-0">@Model.TotalOutstandingLoans</h2>
+                    </div>
+                    <i class="bi bi-calendar-check" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Total Outstanding Amount</h5>
+                        <h2 class="mb-0">@Model.TotalOutstandingAmount.ToString("C")</h2>
+                    </div>
+                    <i class="bi bi-cash-stack" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-danger">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Overdue</h5>
+                        <h2 class="mb-0">@Model.OverdueCount</h2>
+                    </div>
+                    <i class="bi bi-exclamation-triangle" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Loan Data Table -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5><i class="bi bi-table"></i> Loan Data</h5>
+        <a href="@Url.Action("DownloadLoanReport", new { status = Model.Status })" class="btn btn-sm btn-outline-danger">
+            <i class="bi bi-file-earmark-pdf"></i> PDF
+        </a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Client</th>
+                        <th>Invoice #</th>
+                        <th>Total</th>
+                        <th>Paid</th>
+                        <th>Remaining</th>
+                        <th>Due Date</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Loans.Items.Any())
+                    {
+                        @foreach (var loan in Model.Loans.Items)
+                        {
+                            var isOverdue = loan.Status == "Active" && loan.DueDate.HasValue && loan.DueDate < DateTime.UtcNow;
+                            <tr>
+                                <td>@loan.Client?.FirstName @loan.Client?.LastName</td>
+                                <td>@loan.Sale?.InvoiceNumber</td>
+                                <td>@loan.TotalAmount.ToString("C")</td>
+                                <td class="text-success">@loan.PaidAmount.ToString("C")</td>
+                                <td class="fw-bold @(loan.RemainingAmount > 0 ? "text-danger" : "")">@loan.RemainingAmount.ToString("C")</td>
+                                <td>@(loan.DueDate?.ToString("MMM dd, yyyy") ?? "N/A")</td>
+                                <td>
+                                    @if (isOverdue)
+                                    {
+                                        <span class="badge bg-danger">Overdue</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-@(loan.Status == "Paid" ? "success" : loan.Status == "Defaulted" ? "dark" : "info")">@loan.Status</span>
+                                    }
+                                </td>
+                                <td>
+                                    <a asp-controller="Loans" asp-action="Details" asp-route-id="@loan.Id"
+                                       class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center py-5">
+                                <div class="text-muted">
+                                    <i class="bi bi-calendar-check" style="font-size: 3rem;"></i>
+                                    <h5 class="mt-3">No loans found</h5>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @await Html.PartialAsync("_Pager", new PagerModel(Model.Loans.PageNumber, Model.Loans.TotalPages))
+    </div>
+</div>

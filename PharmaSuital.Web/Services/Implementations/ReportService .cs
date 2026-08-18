@@ -69,4 +69,9 @@ public class ReportService : IReportService
     {
         return await _pdfService.GenerateClientReportPdfAsync();
     }
+
+    public async Task<byte[]> GenerateLoanReportAsync(string status = null)
+    {
+        return await _pdfService.GenerateLoanReportPdfAsync(status);
+    }
 }

@@ -1,4 +1,5 @@
 ﻿using PharmaSuital.Models.Entities;
+using PharmaSuital.Models.ViewModels;
 
 namespace PharmaSuital.Web.Services.Interfaces
 {
@@ -15,5 +16,9 @@ namespace PharmaSuital.Web.Services.Interfaces
         Task<bool> CanClientGetLoanAsync(int clientId, decimal requestedAmount);
         Task<bool> MarkAsOverdueAsync(int loanId);
         Task<bool> MarkAsPaidAsync(int loanId);
+
+        // Loan report support (Reports/Loans)
+        Task<PagedResult<LoanSale>> GetLoansPagedAsync(int pageNumber, int pageSize, string status = null);
+        Task<(int TotalOutstandingLoans, decimal TotalOutstandingAmount, int OverdueCount)> GetLoanSummaryAsync(string status = null);
     }
 }
