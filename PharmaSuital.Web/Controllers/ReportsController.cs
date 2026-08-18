@@ -25,6 +25,7 @@ namespace PharmaSuital.Web.Controllers
         private readonly ILocationService _locationService;
         private readonly IClientService _clientService;
         private readonly ILoanService _loanService;
+        private readonly ITransferService _transferService;
 
         public ReportsController(
             IReportService reportService,
@@ -32,7 +33,8 @@ namespace PharmaSuital.Web.Controllers
             IProductService productService,
             ILocationService locationService,
             IClientService clientService,
-            ILoanService loanService)
+            ILoanService loanService,
+            ITransferService transferService)
         {
             _reportService = reportService;
             _saleService = saleService;
@@ -40,6 +42,7 @@ namespace PharmaSuital.Web.Controllers
             _locationService = locationService;
             _clientService = clientService;
             _loanService = loanService;
+            _transferService = transferService;
         }
 
         // GET: /Reports
@@ -201,6 +204,30 @@ namespace PharmaSuital.Web.Controllers
         {
             var pdfBytes = await _reportService.GenerateLoanReportAsync(status);
             return File(pdfBytes, "application/pdf", $"LoanReport_{DateTime.UtcNow:yyyyMMdd}.pdf");
+        }
+
+        // GET: /Reports/Transfers
+        [Authorize(Roles = "Admin,StoreManager")]
+        public async Task<IActionResult> Transfers(string status, int pageNumber = 1)
+        {
+            var transfersPage = await _transferService.GetTransfersPagedAsync(pageNumber, 20, status);
+            var statusCounts = await _transferService.GetTransferStatusCountsAsync();
+
+            var model = new TransferReportViewModel
+            {
+                Transfers = transfersPage,
+                StatusCounts = statusCounts,
+                Status = status
+            };
+
+            return View(model);
+        }
+
+        [Authorize(Roles = "Admin,StoreManager")]
+        public async Task<IActionResult> DownloadTransferReport(string status = null)
+        {
+            var pdfBytes = await _reportService.GenerateTransferReportAsync(status);
+            return File(pdfBytes, "application/pdf", $"TransferReport_{DateTime.UtcNow:yyyyMMdd}.pdf");
         }
 
         [Authorize(Roles = "Admin,StoreManager")]

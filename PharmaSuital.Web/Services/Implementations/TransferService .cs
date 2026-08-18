@@ -34,7 +34,7 @@ namespace PharmaSuital.Web.Services.Implementations
                 .ToListAsync();
         }
 
-        public async Task<PagedResult<StockTransfer>> GetTransfersPagedAsync(int pageNumber, int pageSize)
+        public async Task<PagedResult<StockTransfer>> GetTransfersPagedAsync(int pageNumber, int pageSize, string status = null)
         {
             pageNumber = Math.Max(pageNumber, 1);
             pageSize = Math.Clamp(pageSize, 1, 200);
@@ -46,6 +46,11 @@ namespace PharmaSuital.Web.Services.Implementations
                 .Include(t => t.InitiatedBy)
                 .Include(t => t.ApprovedBy)
                 .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                query = query.Where(t => t.Status == status);
+            }
 
             var totalCount = await query.CountAsync();
             var items = await query
@@ -203,6 +208,16 @@ namespace PharmaSuital.Web.Services.Implementations
                 await transaction.RollbackAsync();
                 return false;
             }
+        }
+
+        public async Task<Dictionary<string, int>> GetTransferStatusCountsAsync()
+        {
+            var grouped = await _context.StockTransfers
+                .GroupBy(t => t.Status)
+                .Select(g => new { Status = g.Key, Count = g.Count() })
+                .ToListAsync();
+
+            return grouped.ToDictionary(g => g.Status ?? "Unknown", g => g.Count);
         }
     }
 }

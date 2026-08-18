@@ -1,0 +1,169 @@
+@using PharmaSuital.Models.ViewModels
+<!-- TRANSFER REPORTS VIEW (Reports/Transfers.cshtml) -->
+@model TransferReportViewModel
+@{
+    ViewData["Title"] = "Transfer Reports";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1><i class="bi bi-arrow-left-right"></i> Transfer Reports</h1>
+        <p class="text-muted">Stock movement between locations</p>
+    </div>
+    <div>
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> All Reports
+        </a>
+    </div>
+</div>
+
+<!-- Status Filter -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-8">
+                <label class="form-label">Status</label>
+                <select name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    <option value="Pending" selected="@(Model.Status == "Pending")">Pending</option>
+                    <option value="Approved" selected="@(Model.Status == "Approved")">Approved</option>
+                    <option value="Completed" selected="@(Model.Status == "Completed")">Completed</option>
+                    <option value="Rejected" selected="@(Model.Status == "Rejected")">Rejected</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-filter"></i> Apply
+                </button>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <a asp-action="Transfers" class="btn btn-outline-secondary w-100">
+                    <i class="bi bi-x-circle"></i> Clear
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Summary -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Pending</h5>
+                        <h2 class="mb-0">@(Model.StatusCounts.GetValueOrDefault("Pending"))</h2>
+                    </div>
+                    <i class="bi bi-clock" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-info">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Approved</h5>
+                        <h2 class="mb-0">@(Model.StatusCounts.GetValueOrDefault("Approved"))</h2>
+                    </div>
+                    <i class="bi bi-check-circle" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Completed</h5>
+                        <h2 class="mb-0">@(Model.StatusCounts.GetValueOrDefault("Completed"))</h2>
+                    </div>
+                    <i class="bi bi-check-circle-fill" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-danger">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Rejected</h5>
+                        <h2 class="mb-0">@(Model.StatusCounts.GetValueOrDefault("Rejected"))</h2>
+                    </div>
+                    <i class="bi bi-x-circle" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Transfer Data Table -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5><i class="bi bi-table"></i> Transfer Data</h5>
+        <a href="@Url.Action("DownloadTransferReport", new { status = Model.Status })" class="btn btn-sm btn-outline-danger">
+            <i class="bi bi-file-earmark-pdf"></i> PDF
+        </a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Quantity</th>
+                        <th>Status</th>
+                        <th>Initiated</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Transfers.Items.Any())
+                    {
+                        @foreach (var transfer in Model.Transfers.Items)
+                        {
+                            <tr>
+                                <td>@transfer.Product?.Name</td>
+                                <td>@transfer.FromLocation?.Name</td>
+                                <td>@transfer.ToLocation?.Name</td>
+                                <td>@transfer.Quantity</td>
+                                <td>
+                                    <span class="badge bg-@(transfer.Status == "Completed" ? "success" :
+                                                             transfer.Status == "Rejected" ? "danger" :
+                                                             transfer.Status == "Approved" ? "info" : "warning")">
+                                        @transfer.Status
+                                    </span>
+                                </td>
+                                <td>@transfer.InitiatedAt.ToString("MMM dd, yyyy")</td>
+                                <td>
+                                    <a asp-controller="Transfers" asp-action="Index"
+                                       class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-5">
+                                <div class="text-muted">
+                                    <i class="bi bi-arrow-left-right" style="font-size: 3rem;"></i>
+                                    <h5 class="mt-3">No transfers found</h5>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @await Html.PartialAsync("_Pager", new PagerModel(Model.Transfers.PageNumber, Model.Transfers.TotalPages))
+    </div>
+</div>

@@ -10,5 +10,6 @@ namespace PharmaSuital.Web.Services.Interfaces
         Task<byte[]> GenerateExpiryReportAsync(int days = 90);
         Task<byte[]> GenerateClientReportAsync();
         Task<byte[]> GenerateLoanReportAsync(string status = null);
+        Task<byte[]> GenerateTransferReportAsync(string status = null);
     }
 }

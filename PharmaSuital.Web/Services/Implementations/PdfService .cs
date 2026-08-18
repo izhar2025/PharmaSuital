@@ -704,7 +704,97 @@ namespace PharmaSuital.Web.Services.Implementations
         }
 
         // ====================================================================
-        // 7. GENERIC REPORT PDF (Placeholder for custom reports)
+        // 7. TRANSFER REPORT PDF
+        // ====================================================================
+        public async Task<byte[]> GenerateTransferReportPdfAsync(string status = null)
+        {
+            var query = _context.StockTransfers
+                .Include(t => t.Product)
+                .Include(t => t.FromLocation)
+                .Include(t => t.ToLocation)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                query = query.Where(t => t.Status == status);
+            }
+
+            var transfers = await query.OrderByDescending(t => t.InitiatedAt).ToListAsync();
+
+            var companyName = _configuration["AppSettings:CompanyName"] ?? "PharmaSuital";
+
+            var document = Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4.Landscape());
+                    page.Margin(30);
+                    page.DefaultTextStyle(x => x.FontSize(9));
+
+                    page.Header().Column(column =>
+                    {
+                        column.Item().AlignCenter().Text(companyName).FontSize(18).Bold();
+                        column.Item().AlignCenter().Text("Transfer Report").FontSize(14).Bold();
+                        if (!string.IsNullOrWhiteSpace(status))
+                        {
+                            column.Item().AlignCenter().Text($"Status: {status}").FontSize(10);
+                        }
+                        column.Item().AlignCenter().Text($"Generated: {DateTime.UtcNow:dd MMM yyyy hh:mm tt}").FontSize(9);
+                        column.Item().PaddingTop(10).LineHorizontal(2);
+                    });
+
+                    page.Content().PaddingTop(15).Table(table =>
+                    {
+                        table.ColumnsDefinition(columns =>
+                        {
+                            columns.RelativeColumn(2);
+                            columns.RelativeColumn(2);
+                            columns.RelativeColumn(2);
+                            columns.RelativeColumn(1);
+                            columns.RelativeColumn(1.5f);
+                            columns.RelativeColumn(1.5f);
+                        });
+
+                        table.Header(header =>
+                        {
+                            header.Cell().Element(HeaderStyle).Text("Product");
+                            header.Cell().Element(HeaderStyle).Text("From");
+                            header.Cell().Element(HeaderStyle).Text("To");
+                            header.Cell().Element(HeaderStyle).Text("Qty");
+                            header.Cell().Element(HeaderStyle).Text("Status");
+                            header.Cell().Element(HeaderStyle).Text("Initiated");
+
+                            static IContainer HeaderStyle(IContainer c) => c.Background(Colors.Grey.Lighten2).Padding(5).BorderBottom(1);
+                        });
+
+                        foreach (var transfer in transfers)
+                        {
+                            table.Cell().Element(CellStyle).Text(transfer.Product?.Name ?? "N/A");
+                            table.Cell().Element(CellStyle).Text(transfer.FromLocation?.Name ?? "N/A");
+                            table.Cell().Element(CellStyle).Text(transfer.ToLocation?.Name ?? "N/A");
+                            table.Cell().Element(CellStyle).AlignCenter().Text(transfer.Quantity.ToString());
+                            table.Cell().Element(CellStyle).Text(transfer.Status);
+                            table.Cell().Element(CellStyle).Text(transfer.InitiatedAt.ToString("dd MMM yyyy"));
+
+                            static IContainer CellStyle(IContainer c) => c.BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(5);
+                        }
+                    });
+
+                    page.Footer().AlignCenter().Text(text =>
+                    {
+                        text.Span("Page ");
+                        text.CurrentPageNumber();
+                        text.Span(" of ");
+                        text.TotalPages();
+                    });
+                });
+            });
+
+            return await Task.Run(() => document.GeneratePdf());
+        }
+
+        // ====================================================================
+        // 8. GENERIC REPORT PDF (Placeholder for custom reports)
         // ====================================================================
         public async Task<byte[]> GenerateReportPdfAsync(string title, object data)
         {
