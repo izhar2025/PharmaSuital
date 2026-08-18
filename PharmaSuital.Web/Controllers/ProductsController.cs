@@ -22,21 +22,11 @@ namespace PharmaSuital.Web.Controllers
         }
 
         // GET: /Products
-        public async Task<IActionResult> Index(string searchTerm)
+        public async Task<IActionResult> Index(string searchTerm, int pageNumber = 1)
         {
-            IEnumerable<Product> products;
-
-            if (!string.IsNullOrWhiteSpace(searchTerm))
-            {
-                products = await _productService.SearchProductsAsync(searchTerm);
-                ViewBag.SearchTerm = searchTerm;
-            }
-            else
-            {
-                products = await _productService.GetAllProductsAsync();
-            }
-
-            return View(products);
+            var result = await _productService.GetProductsPagedAsync(pageNumber, 20, searchTerm);
+            ViewBag.SearchTerm = searchTerm;
+            return View(result);
         }
 
         // GET: /Products/Details/5

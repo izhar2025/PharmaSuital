@@ -31,10 +31,10 @@ namespace PharmaSuital.Web.Controllers
         }
 
         // GET: /Transfers
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(int pageNumber = 1)
         {
-            var transfers = await _transferService.GetAllTransfersAsync();
-            return View(transfers);
+            var result = await _transferService.GetTransfersPagedAsync(pageNumber, 20);
+            return View(result);
         }
 
         // GET: /Transfers/Pending

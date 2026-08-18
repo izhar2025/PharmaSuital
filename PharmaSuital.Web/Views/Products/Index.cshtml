@@ -1,5 +1,6 @@
 ﻿@using PharmaSuital.Models.Entities
-@model IEnumerable<Product>
+@using PharmaSuital.Models.ViewModels
+@model PagedResult<Product>
 @{
     ViewData["Title"] = "Products";
 }
@@ -72,7 +73,7 @@
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h5 class="card-title">Total Products</h5>
-                        <h2 class="mb-0">@Model.Count()</h2>
+                        <h2 class="mb-0">@Model.TotalCount</h2>
                     </div>
                     <i class="bi bi-capsule" style="font-size: 2rem;"></i>
                 </div>
@@ -99,7 +100,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var product in Model)
+                    @foreach (var product in Model.Items)
                     {
                         var totalStock = product.Stocks?.Sum(s => s.Quantity) ?? 0;
                         <tr>
@@ -170,7 +171,7 @@
                             </td>
                         </tr>
                     }
-                    @if (!Model.Any())
+                    @if (!Model.Items.Any())
                     {
                         <tr>
                             <td colspan="8" class="text-center py-4">
@@ -188,6 +189,7 @@
                 </tbody>
             </table>
         </div>
+        @await Html.PartialAsync("_Pager", new PagerModel(Model.PageNumber, Model.TotalPages))
     </div>
 </div>
 

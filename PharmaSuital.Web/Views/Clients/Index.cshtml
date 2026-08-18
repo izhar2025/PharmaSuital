@@ -1,6 +1,7 @@
 ﻿@using PharmaSuital.Models.Entities
+@using PharmaSuital.Models.ViewModels
 <!-- 1. CLIENTS INDEX VIEW (Clients/Index.cshtml) -->
-@model IEnumerable<Client>
+@model PagedResult<Client>
 @{
     ViewData["Title"] = "Clients Management";
     var searchTerm = ViewBag.SearchTerm as string;
@@ -48,7 +49,7 @@
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h5 class="card-title">Total Clients</h5>
-                        <h2 class="mb-0">@Model.Count()</h2>
+                        <h2 class="mb-0">@Model.TotalCount</h2>
                     </div>
                     <i class="bi bi-people" style="font-size: 2rem;"></i>
                 </div>
@@ -62,7 +63,7 @@
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h5 class="card-title">Active Clients</h5>
-                        <h2 class="mb-0">@Model.Count(c => c.IsActive)</h2>
+                        <h2 class="mb-0">@Model.TotalCount</h2>
                     </div>
                     <i class="bi bi-person-check" style="font-size: 2rem;"></i>
                 </div>
@@ -75,8 +76,8 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h5 class="card-title">With Referrals</h5>
-                        <h2 class="mb-0">@Model.Count(c => c.Referrals != null && c.Referrals.Any())</h2>
+                        <h5 class="card-title">With Referrals (this page)</h5>
+                        <h2 class="mb-0">@Model.Items.Count(c => c.Referrals != null && c.Referrals.Any())</h2>
                     </div>
                     <i class="bi bi-person-lines-fill" style="font-size: 2rem;"></i>
                 </div>
@@ -89,8 +90,8 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h5 class="card-title">Today's New</h5>
-                        <h2 class="mb-0">@Model.Count(c => c.CreatedAt.Date == DateTime.UtcNow.Date)</h2>
+                        <h5 class="card-title">Today's New (this page)</h5>
+                        <h2 class="mb-0">@Model.Items.Count(c => c.CreatedAt.Date == DateTime.UtcNow.Date)</h2>
                     </div>
                     <i class="bi bi-person-plus" style="font-size: 2rem;"></i>
                 </div>
@@ -116,7 +117,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var client in Model.OrderBy(c => c.LastName))
+                    @foreach (var client in Model.Items)
                     {
                         <tr>
                             <td>
@@ -244,7 +245,7 @@
                         </tr>
                     }
 
-                    @if (!Model.Any())
+                    @if (!Model.Items.Any())
                     {
                         <tr>
                             <td colspan="7" class="text-center py-5">
@@ -262,6 +263,7 @@
                 </tbody>
             </table>
         </div>
+        @await Html.PartialAsync("_Pager", new PagerModel(Model.PageNumber, Model.TotalPages))
     </div>
 </div>
 
@@ -362,7 +364,7 @@
 
         // Load purchase counts
         function loadPurchaseCounts() {
-            @foreach (var client in Model)
+            @foreach (var client in Model.Items)
             {
                         <text>
                         // This would typically make an API call

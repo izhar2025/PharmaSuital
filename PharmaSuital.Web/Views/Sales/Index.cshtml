@@ -1,10 +1,11 @@
 ﻿@using PharmaSuital.Models.Entities
-@model IEnumerable<Sale>
+@using PharmaSuital.Models.ViewModels
+@model PagedResult<Sale>
 @{
     ViewData["Title"] = "Sales History";
     var startDate = ViewBag.StartDate as string;
     var endDate = ViewBag.EndDate as string;
-    var salesList = Model?.ToList() ?? new List<Sale>();
+    var salesList = Model?.Items ?? new List<Sale>();
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -55,7 +56,7 @@
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h5 class="card-title">Total Sales</h5>
-                        <h2 class="mb-0">@salesList.Count()</h2>
+                        <h2 class="mb-0">@Model.TotalCount</h2>
                     </div>
                     <i class="bi bi-cart-check" style="font-size: 2rem;"></i>
                 </div>
@@ -68,7 +69,7 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h5 class="card-title">Total Amount</h5>
+                        <h5 class="card-title">Total Amount (this page)</h5>
                         <h2 class="mb-0">@salesList.Where(s => !s.IsReturned).Sum(s => s.TotalAmount).ToString("C")</h2>
                     </div>
                     <i class="bi bi-currency-dollar" style="font-size: 2rem;"></i>
@@ -82,7 +83,7 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h5 class="card-title">Today's Sales</h5>
+                        <h5 class="card-title">Today's Sales (this page)</h5>
                         @{
                             var todaySales = salesList.Where(s => s.SaleDate.Date == DateTime.UtcNow.Date && !s.IsReturned);
                             var todayTotal = todaySales.Sum(s => s.TotalAmount);
@@ -100,7 +101,7 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h5 class="card-title">Returns</h5>
+                        <h5 class="card-title">Returns (this page)</h5>
                         <h2 class="mb-0">@salesList.Count(s => s.IsReturned)</h2>
                     </div>
                     <i class="bi bi-arrow-counterclockwise" style="font-size: 2rem;"></i>
@@ -129,7 +130,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var sale in salesList.OrderByDescending(s => s.SaleDate))
+                    @foreach (var sale in salesList)
                     {
                         <tr>
                             <td>
@@ -226,6 +227,7 @@
                 </tbody>
             </table>
         </div>
+        @await Html.PartialAsync("_Pager", new PagerModel(Model.PageNumber, Model.TotalPages))
     </div>
 </div>
 

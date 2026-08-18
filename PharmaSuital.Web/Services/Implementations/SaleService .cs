@@ -62,6 +62,38 @@ namespace PharmaSuital.Web.Services.Implementations
                 .ToListAsync();
         }
 
+        public async Task<PagedResult<Sale>> GetSalesPagedAsync(int pageNumber, int pageSize, DateTime? startDate = null, DateTime? endDate = null)
+        {
+            pageNumber = Math.Max(pageNumber, 1);
+            pageSize = Math.Clamp(pageSize, 1, 200);
+
+            var query = _context.Sales
+                .Include(s => s.Client)
+                .Include(s => s.Location)
+                .Include(s => s.SoldBy)
+                .AsQueryable();
+
+            if (startDate.HasValue && endDate.HasValue)
+            {
+                query = query.Where(s => s.SaleDate >= startDate.Value && s.SaleDate <= endDate.Value);
+            }
+
+            var totalCount = await query.CountAsync();
+            var items = await query
+                .OrderByDescending(s => s.SaleDate)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return new PagedResult<Sale>
+            {
+                Items = items,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
         public async Task<IEnumerable<Sale>> GetSalesByDateRangeAsync(DateTime startDate, DateTime endDate)
         {
             return await _context.Sales

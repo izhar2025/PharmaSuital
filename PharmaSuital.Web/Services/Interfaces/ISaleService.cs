@@ -9,6 +9,7 @@ namespace PharmaSuital.Web.Services.Interfaces
         Task<Sale> GetSaleByIdAsync(int id);
         Task<Sale> GetSaleByInvoiceNumberAsync(string invoiceNumber);
         Task<IEnumerable<Sale>> GetAllSalesAsync();
+        Task<PagedResult<Sale>> GetSalesPagedAsync(int pageNumber, int pageSize, DateTime? startDate = null, DateTime? endDate = null);
         Task<IEnumerable<Sale>> GetSalesByDateRangeAsync(DateTime startDate, DateTime endDate);
         Task<IEnumerable<Sale>> GetSalesByLocationAsync(int locationId);
         Task<IEnumerable<Sale>> GetSalesByClientAsync(int clientId);

@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PharmaSuital.Data;
 using PharmaSuital.Models.Entities;
+using PharmaSuital.Models.ViewModels;
 using PharmaSuital.Web.Services.Interfaces;
 
 namespace PharmaSuital.Web.Services.Implementations
@@ -11,10 +12,12 @@ namespace PharmaSuital.Web.Services.Implementations
     public class ProductService : IProductService
     {
         private readonly ApplicationDbContext _context;
+        private readonly ILogger<ProductService> _logger;
 
-        public ProductService(ApplicationDbContext context)
+        public ProductService(ApplicationDbContext context, ILogger<ProductService> logger)
         {
             _context = context;
+            _logger = logger;
         }
 
         public async Task<IEnumerable<Product>> GetAllProductsAsync()
@@ -25,6 +28,40 @@ namespace PharmaSuital.Web.Services.Implementations
                 .Where(p => p.IsActive)
                 .OrderBy(p => p.Name)
                 .ToListAsync();
+        }
+
+        public async Task<PagedResult<Product>> GetProductsPagedAsync(int pageNumber, int pageSize, string searchTerm = null)
+        {
+            pageNumber = Math.Max(pageNumber, 1);
+            pageSize = Math.Clamp(pageSize, 1, 200);
+
+            var query = _context.Products
+                .Include(p => p.Stocks)
+                .Where(p => p.IsActive);
+
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                query = query.Where(p =>
+                    p.Name.Contains(searchTerm) ||
+                    p.SKU.Contains(searchTerm) ||
+                    p.GenericName.Contains(searchTerm) ||
+                    p.Brand.Contains(searchTerm));
+            }
+
+            var totalCount = await query.CountAsync();
+            var items = await query
+                .OrderBy(p => p.Name)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return new PagedResult<Product>
+            {
+                Items = items,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
         }
 
         public async Task<Product> GetProductByIdAsync(int id)
@@ -57,8 +94,9 @@ namespace PharmaSuital.Web.Services.Implementations
                 await _context.SaveChangesAsync();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to create Product {SKU}", product.SKU);
                 return false;
             }
         }
@@ -72,8 +110,9 @@ namespace PharmaSuital.Web.Services.Implementations
                 await _context.SaveChangesAsync();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to update Product {ProductId}", product.Id);
                 return false;
             }
         }
@@ -91,8 +130,9 @@ namespace PharmaSuital.Web.Services.Implementations
                 await _context.SaveChangesAsync();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to delete Product {ProductId}", id);
                 return false;
             }
         }
@@ -142,8 +182,9 @@ namespace PharmaSuital.Web.Services.Implementations
                 await _context.SaveChangesAsync();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to add batch {BatchNumber} for Product {ProductId}", batch.BatchNumber, batch.ProductId);
                 return false;
             }
         }

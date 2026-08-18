@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PharmaSuital.Data;
 using PharmaSuital.Models.Entities;
+using PharmaSuital.Models.ViewModels;
 using PharmaSuital.Web.Services.Interfaces;
 
 namespace PharmaSuital.Web.Services.Implementations
@@ -31,6 +32,35 @@ namespace PharmaSuital.Web.Services.Implementations
                 .Include(t => t.ApprovedBy)
                 .OrderByDescending(t => t.InitiatedAt)
                 .ToListAsync();
+        }
+
+        public async Task<PagedResult<StockTransfer>> GetTransfersPagedAsync(int pageNumber, int pageSize)
+        {
+            pageNumber = Math.Max(pageNumber, 1);
+            pageSize = Math.Clamp(pageSize, 1, 200);
+
+            var query = _context.StockTransfers
+                .Include(t => t.Product)
+                .Include(t => t.FromLocation)
+                .Include(t => t.ToLocation)
+                .Include(t => t.InitiatedBy)
+                .Include(t => t.ApprovedBy)
+                .AsQueryable();
+
+            var totalCount = await query.CountAsync();
+            var items = await query
+                .OrderByDescending(t => t.InitiatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return new PagedResult<StockTransfer>
+            {
+                Items = items,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
         }
 
         public async Task<StockTransfer> GetTransferByIdAsync(int id)

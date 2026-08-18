@@ -1,4 +1,5 @@
 ﻿using PharmaSuital.Models.Entities;
+using PharmaSuital.Models.ViewModels;
 
 namespace PharmaSuital.Web.Services.Interfaces
 {
@@ -6,6 +7,7 @@ namespace PharmaSuital.Web.Services.Interfaces
     public interface ITransferService
     {
         Task<IEnumerable<StockTransfer>> GetAllTransfersAsync();
+        Task<PagedResult<StockTransfer>> GetTransfersPagedAsync(int pageNumber, int pageSize);
         Task<StockTransfer> GetTransferByIdAsync(int id);
         Task<IEnumerable<StockTransfer>> GetPendingTransfersAsync();
         Task<bool> CreateTransferAsync(StockTransfer transfer);

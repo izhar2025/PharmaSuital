@@ -44,22 +44,16 @@ namespace PharmaSuital.Web.Controllers
         }
 
         // GET: /Sales
-        public async Task<IActionResult> Index(DateTime? startDate, DateTime? endDate)
+        public async Task<IActionResult> Index(DateTime? startDate, DateTime? endDate, int pageNumber = 1)
         {
-            IEnumerable<Sale> sales;
-
             if (startDate.HasValue && endDate.HasValue)
             {
-                sales = await _saleService.GetSalesByDateRangeAsync(startDate.Value, endDate.Value);
                 ViewBag.StartDate = startDate.Value.ToString("yyyy-MM-dd");
                 ViewBag.EndDate = endDate.Value.ToString("yyyy-MM-dd");
             }
-            else
-            {
-                sales = await _saleService.GetAllSalesAsync();
-            }
 
-            return View(sales);
+            var result = await _saleService.GetSalesPagedAsync(pageNumber, 20, startDate, endDate);
+            return View(result);
         }
 
         // GET: /Sales/Details/5
@@ -73,18 +67,20 @@ namespace PharmaSuital.Web.Controllers
             return View(sale);
         }
 
+        // Reloads the Products/Locations/Clients dropdowns used by the POS Create view — needed both
+        // on the initial GET and when redisplaying the form after a failed POST.
+        private async Task PopulateSaleFormDropdownsAsync()
+        {
+            ViewBag.Products = await _productService.GetAllProductsAsync();
+            ViewBag.Locations = await _locationService.GetAllLocationsAsync();
+            ViewBag.Clients = await _clientService.GetAllClientsAsync();
+        }
+
         // GET: /Sales/Create (POS Interface)
         [Authorize(Roles = "Admin,Pharmacist")]
         public async Task<IActionResult> Create()
         {
-            var products = await _productService.GetAllProductsAsync();
-            var locations = await _locationService.GetAllLocationsAsync();
-            var clients = await _clientService.GetAllClientsAsync();
-
-            ViewBag.Products = products;
-            ViewBag.Locations = locations;
-            ViewBag.Clients = clients;
-
+            await PopulateSaleFormDropdownsAsync();
             return View();
         }
 
@@ -123,14 +119,7 @@ namespace PharmaSuital.Web.Controllers
                 ModelState.AddModelError("", "Failed to create sale. Check stock availability.");
             }
 
-            var products = await _productService.GetAllProductsAsync();
-            var locations = await _locationService.GetAllLocationsAsync();
-            var clients = await _clientService.GetAllClientsAsync();
-
-            ViewBag.Products = products;
-            ViewBag.Locations = locations;
-            ViewBag.Clients = clients;
-
+            await PopulateSaleFormDropdownsAsync();
             return View();
         }
 
