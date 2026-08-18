@@ -64,30 +64,6 @@ namespace PharmaSuital.Web.Services.Implementations
             };
         }
 
-        public async Task<IEnumerable<Product>> GetAllProductsForReportAsync()
-        {
-            return await _context.Products
-                .Include(p => p.Batches)
-                .Include(p => p.Stocks)
-                    .ThenInclude(s => s.Location)
-                .Where(p => p.IsActive)
-                .OrderBy(p => p.Name)
-                .ToListAsync();
-        }
-
-        public async Task<IEnumerable<ProductBatch>> GetExpiringBatchesForReportAsync(int days)
-        {
-            var targetDate = DateTime.UtcNow.AddDays(days);
-            return await _context.ProductBatches
-                .Include(b => b.Product)
-                .Include(b => b.Stocks)
-                    .ThenInclude(s => s.Location)
-                .Where(b => b.ExpiryDate <= targetDate &&
-                           b.ExpiryDate > DateTime.UtcNow &&
-                           b.RemainingQuantity > 0)
-                .OrderBy(b => b.ExpiryDate)
-                .ToListAsync();
-        }
 
         // Stock status thresholds mirror the badges already used in Views/Reports/Stock.cshtml:
         // out (0) -> critical (<=SafetyStock) -> low (<=ReorderLevel) -> good.
@@ -198,6 +174,113 @@ namespace PharmaSuital.Web.Services.Implementations
                 .Where(r => r.CurrentStock <= r.ReorderLevel)
                 .OrderBy(r => r.CurrentStock)
                 .ToList();
+        }
+
+        private IQueryable<ProductBatch> FilterBatchesForExpiryReport(int days, int? locationId, string category)
+        {
+            var targetDate = DateTime.UtcNow.AddDays(days);
+            var query = _context.ProductBatches
+                .Include(b => b.Product)
+                .Include(b => b.Stocks)
+                    .ThenInclude(s => s.Location)
+                .Where(b => b.ExpiryDate <= targetDate &&
+                           b.ExpiryDate > DateTime.UtcNow &&
+                           b.RemainingQuantity > 0);
+
+            if (!string.IsNullOrWhiteSpace(category))
+            {
+                query = query.Where(b => b.Product.Category == category);
+            }
+
+            if (locationId.HasValue)
+            {
+                query = query.Where(b => b.Stocks.Any(s => s.LocationId == locationId.Value));
+            }
+
+            return query;
+        }
+
+        public async Task<PagedResult<ProductBatch>> GetExpiringBatchesPagedAsync(int pageNumber, int pageSize, int days, int? locationId = null, string category = null)
+        {
+            pageNumber = Math.Max(pageNumber, 1);
+            pageSize = Math.Clamp(pageSize, 1, 200);
+
+            var filtered = FilterBatchesForExpiryReport(days, locationId, category);
+            var totalCount = await filtered.CountAsync();
+            var items = await filtered
+                .OrderBy(b => b.ExpiryDate)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return new PagedResult<ProductBatch>
+            {
+                Items = items,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
+        public async Task<(int Total, int Critical, int Warning)> GetExpirySummaryAsync(int days, int? locationId = null, string category = null)
+        {
+            var batches = await FilterBatchesForExpiryReport(days, locationId, category).ToListAsync();
+            var critical = batches.Count(b => b.DaysUntilExpiry <= 7);
+            var warning = batches.Count(b => b.DaysUntilExpiry > 7 && b.DaysUntilExpiry <= 30);
+            return (batches.Count, critical, warning);
+        }
+
+        public async Task<Dictionary<string, int>> GetExpiryTimelineAsync(int days, int? locationId = null, string category = null)
+        {
+            var batches = await FilterBatchesForExpiryReport(days, locationId, category).ToListAsync();
+            var buckets = new (string Label, int Min, int Max)[]
+            {
+                ("0-7 days", 0, 7),
+                ("8-15 days", 8, 15),
+                ("16-30 days", 16, 30),
+                ("31-60 days", 31, 60),
+                ("61-90 days", 61, 90)
+            };
+
+            var result = new Dictionary<string, int>();
+            foreach (var bucket in buckets)
+            {
+                result[bucket.Label] = batches.Count(b => b.DaysUntilExpiry >= bucket.Min && b.DaysUntilExpiry <= bucket.Max);
+            }
+            return result;
+        }
+
+        public async Task<Dictionary<string, int>> GetExpiryCategoryBreakdownAsync(int days, int? locationId = null)
+        {
+            var batches = await FilterBatchesForExpiryReport(days, locationId, null).ToListAsync();
+            return batches
+                .GroupBy(b => b.Product?.Category ?? "Unknown")
+                .ToDictionary(g => g.Key, g => g.Count());
+        }
+
+        public async Task<Dictionary<string, int>> GetExpiryMonthlyForecastAsync(int monthsAhead = 6, int? locationId = null)
+        {
+            var horizon = DateTime.UtcNow.AddMonths(monthsAhead);
+            var query = _context.ProductBatches
+                .Include(b => b.Stocks)
+                .Where(b => b.ExpiryDate > DateTime.UtcNow && b.ExpiryDate <= horizon && b.RemainingQuantity > 0);
+
+            if (locationId.HasValue)
+            {
+                query = query.Where(b => b.Stocks.Any(s => s.LocationId == locationId.Value));
+            }
+
+            var expiryDates = await query.Select(b => b.ExpiryDate).ToListAsync();
+
+            var result = new Dictionary<string, int>();
+            var monthCursor = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+            for (var i = 0; i < monthsAhead; i++)
+            {
+                var monthStart = monthCursor.AddMonths(i);
+                var monthEnd = monthStart.AddMonths(1);
+                result[monthStart.ToString("MMM yyyy")] = expiryDates.Count(d => d >= monthStart && d < monthEnd);
+            }
+            return result;
         }
 
         public async Task<Product> GetProductByIdAsync(int id)

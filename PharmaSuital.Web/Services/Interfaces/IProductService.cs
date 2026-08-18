@@ -9,12 +9,6 @@ namespace PharmaSuital.Web.Services.Interfaces
         Task<IEnumerable<Product>> GetAllProductsAsync();
         Task<PagedResult<Product>> GetProductsPagedAsync(int pageNumber, int pageSize, string searchTerm = null);
 
-        // Report-scoped variants: include Location on each Stock so report views can display it.
-        // Kept separate from GetAllProductsAsync/GetExpiringBatchesAsync so other callers (e.g.
-        // ProductsController) aren't paying for the extra join they don't need.
-        Task<IEnumerable<Product>> GetAllProductsForReportAsync();
-        Task<IEnumerable<ProductBatch>> GetExpiringBatchesForReportAsync(int days);
-
         // Stock report support (Reports/Stock) — paginated + filtered by location/category/status,
         // plus the aggregate/chart data the report view needs.
         Task<PagedResult<Product>> GetProductsForStockReportPagedAsync(int pageNumber, int pageSize, int? locationId = null, string category = null, string status = null);
@@ -22,6 +16,14 @@ namespace PharmaSuital.Web.Services.Interfaces
         Task<Dictionary<string, int>> GetStockQuantityByCategoryAsync(int? locationId = null);
         Task<Dictionary<string, decimal>> GetStockValueByCategoryAsync(int? locationId = null);
         Task<IEnumerable<RestockRecommendationViewModel>> GetRestockRecommendationsAsync(int? locationId = null);
+
+        // Expiry report support (Reports/Expiry) — paginated + filtered by location/category,
+        // plus the aggregate/chart data the report view needs.
+        Task<PagedResult<ProductBatch>> GetExpiringBatchesPagedAsync(int pageNumber, int pageSize, int days, int? locationId = null, string category = null);
+        Task<(int Total, int Critical, int Warning)> GetExpirySummaryAsync(int days, int? locationId = null, string category = null);
+        Task<Dictionary<string, int>> GetExpiryTimelineAsync(int days, int? locationId = null, string category = null);
+        Task<Dictionary<string, int>> GetExpiryCategoryBreakdownAsync(int days, int? locationId = null);
+        Task<Dictionary<string, int>> GetExpiryMonthlyForecastAsync(int monthsAhead = 6, int? locationId = null);
         Task<Product> GetProductByIdAsync(int id);
         Task<Product> GetProductBySkuAsync(string sku);
         Task<bool> CreateProductAsync(Product product);

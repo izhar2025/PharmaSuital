@@ -1,9 +1,9 @@
-﻿@using PharmaSuital.Models.Entities
+@using PharmaSuital.Models.ViewModels
 <!-- EXPIRY REPORTS VIEW (Reports/Expiry.cshtml) -->
-@model IEnumerable<ProductBatch>
+@model ExpiryReportViewModel
 @{
     ViewData["Title"] = "Expiry Reports";
-    var days = ViewBag.Days as int? ?? 90;
+    var days = Model.Days;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -21,19 +21,19 @@
 <!-- Expiry Filter Card -->
 <div class="card mb-4">
     <div class="card-body">
-        <div class="row g-3">
+        <form method="get" class="row g-3">
             <div class="col-md-3">
                 <label class="form-label">Expiry Timeline</label>
                 <div class="btn-group w-100" role="group">
-                    <a asp-action="Expiry" asp-route-days="30"
+                    <a asp-action="Expiry" asp-route-days="30" asp-route-locationId="@Model.LocationId" asp-route-category="@Model.Category"
                        class="btn @(days == 30 ? "btn-danger" : "btn-outline-danger")">
                         30 Days
                     </a>
-                    <a asp-action="Expiry" asp-route-days="60"
+                    <a asp-action="Expiry" asp-route-days="60" asp-route-locationId="@Model.LocationId" asp-route-category="@Model.Category"
                        class="btn @(days == 60 ? "btn-warning" : "btn-outline-warning")">
                         60 Days
                     </a>
-                    <a asp-action="Expiry" asp-route-days="90"
+                    <a asp-action="Expiry" asp-route-days="90" asp-route-locationId="@Model.LocationId" asp-route-category="@Model.Category"
                        class="btn @(days == 90 ? "btn-info" : "btn-outline-info")">
                         90 Days
                     </a>
@@ -41,58 +41,48 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label">Category</label>
-                <select class="form-select" onchange="filterByCategory(this.value)">
+                <select name="category" class="form-select">
                     <option value="">All Categories</option>
-                    <option value="Tablet">Tablet</option>
-                    <option value="Syrup">Syrup</option>
-                    <option value="Injectable">Injectable</option>
-                    <option value="Capsule">Capsule</option>
+                    @foreach (var cat in Model.Categories)
+                    {
+                        <option value="@cat" selected="@(Model.Category == cat)">@cat</option>
+                    }
                 </select>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Location</label>
-                <select class="form-select" onchange="filterByLocation(this.value)">
+                <select name="locationId" class="form-select">
                     <option value="">All Locations</option>
-                    <option value="Main Store">Main Store</option>
-                    <option value="Warehouse">Warehouse</option>
-                    <option value="Branch Store">Branch Store</option>
+                    @foreach (var loc in Model.Locations)
+                    {
+                        <option value="@loc.Id" selected="@(Model.LocationId == loc.Id)">@loc.Name</option>
+                    }
                 </select>
             </div>
-            <div class="col-md-3 d-flex align-items-end">
-                <a href="@Url.Action("DownloadExpiryReport", new { days = days })"
-                   class="btn btn-danger w-100">
-                    <i class="bi bi-file-earmark-pdf"></i> Download Report
+            <input type="hidden" name="days" value="@days" />
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-filter"></i> Apply
+                </button>
+                <a href="@Url.Action("DownloadExpiryReport", new { days })" class="btn btn-danger w-100">
+                    <i class="bi bi-file-earmark-pdf"></i> PDF
                 </a>
             </div>
-        </div>
+        </form>
     </div>
 </div>
 
 <!-- Expiry Summary Cards -->
 <div class="row mb-4">
     <div class="col-md-3">
-        <div class="card @GetExpiryCardColor(days, 30)">
+        <div class="card @GetExpiryCardColor(days)">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h5 class="card-title">Expiring in @days Days</h5>
-                        <h2 class="mb-0">@Model.Count()</h2>
+                        <h2 class="mb-0">@Model.TotalExpiringCount</h2>
                     </div>
                     <i class="bi bi-calendar-x" style="font-size: 2rem;"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card text-white bg-warning">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <h5 class="card-title">Total Quantity</h5>
-                        <h2 class="mb-0">@Model.Sum(b => b.RemainingQuantity)</h2>
-                    </div>
-                    <i class="bi bi-box" style="font-size: 2rem;"></i>
                 </div>
             </div>
         </div>
@@ -103,15 +93,24 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h5 class="card-title">Stock Value at Risk</h5>
-                        <h2 class="mb-0">
-                            @{
-                                var totalValue = Model.Sum(b => b.RemainingQuantity * b.CostPrice);
-                                @totalValue.ToString("C")
-                            }
-                        </h2>
+                        <h5 class="card-title">Critical (&le;7 days)</h5>
+                        <h2 class="mb-0">@Model.CriticalCount</h2>
                     </div>
-                    <i class="bi bi-currency-dollar" style="font-size: 2rem;"></i>
+                    <i class="bi bi-exclamation-triangle" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Warning (8-30 days)</h5>
+                        <h2 class="mb-0">@Model.WarningCount</h2>
+                    </div>
+                    <i class="bi bi-exclamation-circle" style="font-size: 2rem;"></i>
                 </div>
             </div>
         </div>
@@ -122,8 +121,8 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h5 class="card-title">Products</h5>
-                        <h2 class="mb-0">@Model.Select(b => b.ProductId).Distinct().Count()</h2>
+                        <h5 class="card-title">Batches (this page)</h5>
+                        <h2 class="mb-0">@Model.Batches.Items.Count</h2>
                     </div>
                     <i class="bi bi-capsule" style="font-size: 2rem;"></i>
                 </div>
@@ -136,13 +135,8 @@
     <!-- Expiry Timeline Chart -->
     <div class="col-md-8">
         <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
+            <div class="card-header">
                 <h5><i class="bi bi-timeline"></i> Expiry Timeline</h5>
-                <div class="btn-group btn-group-sm">
-                    <button class="btn btn-outline-primary active" onclick="changeTimelineView('days')">Days</button>
-                    <button class="btn btn-outline-primary" onclick="changeTimelineView('weeks')">Weeks</button>
-                    <button class="btn btn-outline-primary" onclick="changeTimelineView('months')">Months</button>
-                </div>
             </div>
             <div class="card-body">
                 <canvas id="expiryTimelineChart" height="250"></canvas>
@@ -157,9 +151,9 @@
                 <h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> Urgent Actions Needed</h5>
             </div>
             <div class="card-body">
-                <div class="list-group list-group-flush" id="urgentActions">
+                <div class="list-group list-group-flush">
                     @{
-                        var urgentBatches = Model.Where(b => b.DaysUntilExpiry <= 30).OrderBy(b => b.DaysUntilExpiry);
+                        var urgentBatches = Model.Batches.Items.Where(b => b.DaysUntilExpiry <= 30).OrderBy(b => b.DaysUntilExpiry).ToList();
                     }
                     @if (urgentBatches.Any())
                     {
@@ -185,16 +179,6 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div class="mt-2">
-                                    <button class="btn btn-sm btn-outline-danger"
-                                            onclick="createSaleForBatch(@batch.Id)">
-                                        <i class="bi bi-tag"></i> Discount Sale
-                                    </button>
-                                    <button class="btn btn-sm btn-outline-warning"
-                                            onclick="transferBatch(@batch.Id)">
-                                        <i class="bi bi-arrow-left-right"></i> Transfer
-                                    </button>
-                                </div>
                             </div>
                         }
                     }
@@ -202,19 +186,10 @@
                     {
                         <div class="text-center text-muted py-4">
                             <i class="bi bi-check-circle" style="font-size: 2rem;"></i>
-                            <p class="mt-2 mb-0">No urgent expiries</p>
-                            <small>All batches have more than 30 days remaining</small>
+                            <p class="mt-2 mb-0">No urgent expiries on this page</p>
                         </div>
                     }
                 </div>
-                @if (urgentBatches.Count() > 5)
-                {
-                    <div class="text-center mt-3">
-                        <button class="btn btn-sm btn-outline-danger" onclick="showAllUrgent()">
-                            View All (@urgentBatches.Count()) Urgent
-                        </button>
-                    </div>
-                }
             </div>
         </div>
     </div>
@@ -224,21 +199,13 @@
 <div class="card mt-4">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h5><i class="bi bi-table"></i> Expiring Products</h5>
-        <div class="btn-group">
-            <button class="btn btn-sm btn-outline-primary" onclick="exportExpiryToExcel()">
-                <i class="bi bi-file-earmark-excel"></i> Excel
-            </button>
-            <button class="btn btn-sm btn-outline-warning" onclick="sendExpiryAlert()">
-                <i class="bi bi-envelope"></i> Send Alert
-            </button>
-            <button class="btn btn-sm btn-outline-success" onclick="printExpiryReport()">
-                <i class="bi bi-printer"></i> Print
-            </button>
-        </div>
+        <button class="btn btn-sm btn-outline-success" onclick="printExpiryReport()">
+            <i class="bi bi-printer"></i> Print
+        </button>
     </div>
     <div class="card-body">
         <div class="table-responsive">
-            <table class="table table-hover" id="expiryTable">
+            <table class="table table-hover">
                 <thead>
                     <tr>
                         <th>Product</th>
@@ -254,130 +221,118 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var batch in Model.OrderBy(b => b.ExpiryDate))
+                    @if (Model.Batches.Items.Any())
                     {
-                        var daysLeft = batch.DaysUntilExpiry;
-                        var statusColor = daysLeft <= 0 ? "danger" :
-                        daysLeft <= 7 ? "danger" :
-                        daysLeft <= 30 ? "warning" :
-                        daysLeft <= 90 ? "info" : "success";
-                        var statusText = daysLeft <= 0 ? "Expired" :
-                        daysLeft <= 7 ? "Critical" :
-                        daysLeft <= 30 ? "Urgent" :
-                        daysLeft <= 90 ? "Warning" : "Normal";
+                        @foreach (var batch in Model.Batches.Items)
+                        {
+                            var daysLeft = batch.DaysUntilExpiry;
+                            var statusColor = daysLeft <= 0 ? "danger" :
+                            daysLeft <= 7 ? "danger" :
+                            daysLeft <= 30 ? "warning" :
+                            daysLeft <= 90 ? "info" : "success";
+                            var statusText = daysLeft <= 0 ? "Expired" :
+                            daysLeft <= 7 ? "Critical" :
+                            daysLeft <= 30 ? "Urgent" :
+                            daysLeft <= 90 ? "Warning" : "Normal";
 
-                        <tr class="expiry-row" data-category="@batch.Product?.Category" data-location="all">
-                            <td>
-                                <div>
-                                    <strong>@batch.Product?.Name</strong><br>
-                                    <small class="text-muted">
-                                        @batch.Product?.GenericName
-                                        @if (batch.Product?.Brand != null)
-                                        {
-                                            <br>
-                                            @batch.Product?.Brand
-                                        }
-                                    </small>
-                                </div>
-                            </td>
-                            <td>
-                                <code class="fw-bold">@batch.BatchNumber</code>
-                            </td>
-                            <td>
-                                <div>
-                                    @batch.ManufactureDate.ToString("MMM dd, yyyy")<br>
-                                    <small class="text-muted">
-                                        @((DateTime.UtcNow - batch.ManufactureDate).Days) days old
-                                    </small>
-                                </div>
-                            </td>
-                            <td>
-                                <div class="@(daysLeft <= 30 ? "fw-bold" : "")">
-                                    @batch.ExpiryDate.ToString("MMM dd, yyyy")<br>
-                                    <small class="text-muted">
-                                        @batch.ExpiryDate.ToString("dddd")
-                                    </small>
-                                </div>
-                            </td>
-                            <td>
-                                <div class="text-center">
-                                    <div class="display-6 fw-bold text-@statusColor">@daysLeft</div>
-                                    <small class="text-muted">days</small>
-                                </div>
-                            </td>
-                            <td>
-                                <div class="text-center">
-                                    <div class="h4 fw-bold">@batch.RemainingQuantity</div>
-                                    <small class="text-muted">
-                                        of @batch.InitialQuantity
-                                        @if (batch.InitialQuantity > 0)
-                                        {
-                                            var percentage = (batch.RemainingQuantity * 100) / batch.InitialQuantity;
-                                            <br>
-                                    
-                                            <span class="text-muted">(@percentage.ToString("0")% left)</span>
-                                        }
-                                    </small>
-                                </div>
-                            </td>
-                            <td>
-                                @{
-                                    var locations = batch.Stocks?.Select(s => s.Location?.Name).Distinct();
-                                    var primaryLocation = locations?.FirstOrDefault() ?? "No stock";
-                                }
-                                <span class="badge bg-info">@primaryLocation</span>
-                                @if (locations?.Count() > 1)
-                                {
-                                    <br>
-                                    <small class="text-muted">+@(locations.Count() - 1) more</small>
-                                }
-                            </td>
-                            <td>
-                                <div class="text-end">
-                                    <strong class="text-@statusColor">
-                                        @((batch.RemainingQuantity * batch.CostPrice).ToString("C"))
-                                    </strong><br>
-                                    <small class="text-muted">
-                                        @batch.CostPrice.ToString("C")/unit
-                                    </small>
-                                </div>
-                            </td>
-                            <td>
-                                <span class="badge bg-@statusColor">@statusText</span>
-                                @if (daysLeft <= 30)
-                                {
-                                    <div class="progress mt-1" style="height: 5px;">
-                                        @{
-                                            var progressWidth = Math.Max(0, Math.Min(100, (daysLeft * 100) / 30));
-                                            var progressClass = daysLeft <= 7 ? "bg-danger" : "bg-warning";
-                                        }
-                                        <div class="progress-bar @progressClass" style="width: @progressWidth%"></div>
+                            <tr>
+                                <td>
+                                    <div>
+                                        <strong>@batch.Product?.Name</strong><br>
+                                        <small class="text-muted">
+                                            @batch.Product?.GenericName
+                                            @if (batch.Product?.Brand != null)
+                                            {
+                                                <br>
+                                                @batch.Product?.Brand
+                                            }
+                                        </small>
                                     </div>
-                                }
-                            </td>
-                            <td>
-                                <div class="btn-group btn-group-sm">
-                                    <button class="btn btn-outline-primary"
-                                            onclick="viewBatchDetails(@batch.Id)"
-                                            data-bs-toggle="tooltip" title="View Details">
+                                </td>
+                                <td>
+                                    <code class="fw-bold">@batch.BatchNumber</code>
+                                </td>
+                                <td>
+                                    <div>
+                                        @batch.ManufactureDate.ToString("MMM dd, yyyy")<br>
+                                        <small class="text-muted">
+                                            @((DateTime.UtcNow - batch.ManufactureDate).Days) days old
+                                        </small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="@(daysLeft <= 30 ? "fw-bold" : "")">
+                                        @batch.ExpiryDate.ToString("MMM dd, yyyy")<br>
+                                        <small class="text-muted">
+                                            @batch.ExpiryDate.ToString("dddd")
+                                        </small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="text-center">
+                                        <div class="display-6 fw-bold text-@statusColor">@daysLeft</div>
+                                        <small class="text-muted">days</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="text-center">
+                                        <div class="h4 fw-bold">@batch.RemainingQuantity</div>
+                                        <small class="text-muted">
+                                            of @batch.InitialQuantity
+                                            @if (batch.InitialQuantity > 0)
+                                            {
+                                                var percentage = (batch.RemainingQuantity * 100) / batch.InitialQuantity;
+                                                <br>
+                                                <span class="text-muted">(@percentage.ToString("0")% left)</span>
+                                            }
+                                        </small>
+                                    </div>
+                                </td>
+                                <td>
+                                    @{
+                                        var locations = batch.Stocks?.Where(s => s.Location != null).Select(s => s.Location.Name).Distinct().ToList() ?? new List<string>();
+                                        var primaryLocation = locations.FirstOrDefault() ?? "No stock";
+                                    }
+                                    <span class="badge bg-info">@primaryLocation</span>
+                                    @if (locations.Count > 1)
+                                    {
+                                        <br>
+                                        <small class="text-muted">+@(locations.Count - 1) more</small>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="text-end">
+                                        <strong class="text-@statusColor">
+                                            @((batch.RemainingQuantity * batch.CostPrice).ToString("C"))
+                                        </strong><br>
+                                        <small class="text-muted">
+                                            @batch.CostPrice.ToString("C")/unit
+                                        </small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-@statusColor">@statusText</span>
+                                    @if (daysLeft <= 30)
+                                    {
+                                        <div class="progress mt-1" style="height: 5px;">
+                                            @{
+                                                var progressWidth = Math.Max(0, Math.Min(100, (daysLeft * 100) / 30));
+                                                var progressClass = daysLeft <= 7 ? "bg-danger" : "bg-warning";
+                                            }
+                                            <div class="progress-bar @progressClass" style="width: @progressWidth%"></div>
+                                        </div>
+                                    }
+                                </td>
+                                <td>
+                                    <a asp-controller="Products" asp-action="Details" asp-route-id="@batch.ProductId"
+                                       class="btn btn-sm btn-outline-primary" title="View Product">
                                         <i class="bi bi-eye"></i>
-                                    </button>
-                                    <button class="btn btn-outline-success"
-                                            onclick="createPromotion(@batch.Id)"
-                                            data-bs-toggle="tooltip" title="Create Promotion">
-                                        <i class="bi bi-tag"></i>
-                                    </button>
-                                    <button class="btn btn-outline-warning"
-                                            onclick="markForReturn(@batch.Id)"
-                                            data-bs-toggle="tooltip" title="Return to Supplier">
-                                        <i class="bi bi-arrow-return-left"></i>
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
                     }
-
-                    @if (!Model.Any())
+                    else
                     {
                         <tr>
                             <td colspan="10" class="text-center py-5">
@@ -385,9 +340,6 @@
                                     <i class="bi bi-check-circle" style="font-size: 3rem;"></i>
                                     <h5 class="mt-3">No expiring products found</h5>
                                     <p>No batches are expiring within the selected @days-day period</p>
-                                    <a asp-action="Expiry" asp-route-days="365" class="btn btn-outline-primary">
-                                        <i class="bi bi-search"></i> Search 365 Days
-                                    </a>
                                 </div>
                             </td>
                         </tr>
@@ -395,6 +347,7 @@
                 </tbody>
             </table>
         </div>
+        @await Html.PartialAsync("_Pager", new PagerModel(Model.Batches.PageNumber, Model.Batches.TotalPages))
     </div>
 </div>
 
@@ -422,310 +375,89 @@
     </div>
 </div>
 
-<!-- Batch Actions Modal -->
-<div class="modal fade" id="batchActionsModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Batch Actions</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div id="batchActionsContent">
-                    <!-- Content loaded dynamically -->
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        let timelineChartInstance;
-        let categoryExpiryChartInstance;
-        let monthlyExpiryChartInstance;
+        const timelineLabels = @Json.Serialize(Model.TimelineLabels.Keys);
+        const timelineCounts = @Json.Serialize(Model.TimelineLabels.Values);
+        const categoryLabels = @Json.Serialize(Model.CategoryExpiryCounts.Keys);
+        const categoryCounts = @Json.Serialize(Model.CategoryExpiryCounts.Values);
+        const forecastLabels = @Json.Serialize(Model.MonthlyForecast.Keys);
+        const forecastCounts = @Json.Serialize(Model.MonthlyForecast.Values);
 
-        // Initialize
         $(document).ready(function() {
             initializeCharts();
             $('[data-bs-toggle="tooltip"]').tooltip();
         });
 
         function initializeCharts() {
-            // Expiry Timeline Chart
             const timelineCtx = document.getElementById('expiryTimelineChart').getContext('2d');
-            timelineChartInstance = new Chart(timelineCtx, {
+            new Chart(timelineCtx, {
                 type: 'bar',
                 data: {
-                    labels: ['0-7 days', '8-15 days', '16-30 days', '31-60 days', '61-90 days'],
+                    labels: timelineLabels,
                     datasets: [{
                         label: 'Number of Batches',
-                        data: [5, 8, 12, 20, 15],
-                        backgroundColor: [
-                            '#dc3545', // Red for 0-7 days
-                            '#fd7e14', // Orange for 8-15 days
-                            '#ffc107', // Yellow for 16-30 days
-                            '#0dcaf0', // Light blue for 31-60 days
-                            '#198754'  // Green for 61-90 days
-                        ]
+                        data: timelineCounts,
+                        backgroundColor: ['#dc3545', '#fd7e14', '#ffc107', '#0dcaf0', '#198754']
                     }]
                 },
                 options: {
                     responsive: true,
-                    plugins: {
-                        legend: {
-                            display: false
-                        }
-                    },
+                    plugins: { legend: { display: false } },
                     scales: {
-                        y: {
-                            beginAtZero: true,
-                            title: {
-                                display: true,
-                                text: 'Number of Batches'
-                            }
-                        }
+                        y: { beginAtZero: true, title: { display: true, text: 'Number of Batches' } }
                     }
                 }
             });
 
-            // Category Expiry Chart
             const categoryCtx = document.getElementById('categoryExpiryChart').getContext('2d');
-            categoryExpiryChartInstance = new Chart(categoryCtx, {
+            new Chart(categoryCtx, {
                 type: 'doughnut',
                 data: {
-                    labels: ['Tablets', 'Syrups', 'Injectables', 'Capsules', 'Others'],
+                    labels: categoryLabels,
                     datasets: [{
-                        data: [40, 25, 15, 12, 8],
-                        backgroundColor: [
-                            '#0d6efd', // Blue
-                            '#198754', // Green
-                            '#ffc107', // Yellow
-                            '#dc3545', // Red
-                            '#6c757d'  // Gray
-                        ]
+                        data: categoryCounts,
+                        backgroundColor: ['#0d6efd', '#198754', '#ffc107', '#dc3545', '#6c757d', '#20c997', '#6610f2', '#fd7e14']
                     }]
                 },
                 options: {
                     responsive: true,
-                    plugins: {
-                        legend: {
-                            position: 'right'
-                        }
-                    }
+                    plugins: { legend: { position: 'right' } }
                 }
             });
 
-            // Monthly Expiry Forecast
             const monthlyCtx = document.getElementById('monthlyExpiryChart').getContext('2d');
-            monthlyExpiryChartInstance = new Chart(monthlyCtx, {
+            new Chart(monthlyCtx, {
                 type: 'line',
                 data: {
-                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                    labels: forecastLabels,
                     datasets: [{
                         label: 'Expiring Batches',
-                        data: [10, 8, 12, 15, 20, 25, 30, 28, 22, 18, 15, 12],
+                        data: forecastCounts,
                         borderColor: '#dc3545',
                         backgroundColor: 'rgba(220, 53, 69, 0.1)',
                         borderWidth: 2,
                         fill: true,
                         tension: 0.4
-                    }, {
-                        label: 'Stock Value at Risk ($)',
-                        data: [5000, 4000, 6000, 7500, 10000, 12500, 15000, 14000, 11000, 9000, 7500, 6000],
-                        borderColor: '#ffc107',
-                        backgroundColor: 'rgba(255, 193, 7, 0.1)',
-                        borderWidth: 2,
-                        fill: true,
-                        tension: 0.4
                     }]
                 },
                 options: {
                     responsive: true,
-                    plugins: {
-                        legend: {
-                            position: 'top'
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                callback: function(value) {
-                                    return value >= 1000 ? '$' + (value/1000) + 'k' : '$' + value;
-                                }
-                            }
-                        }
-                    }
+                    plugins: { legend: { position: 'top' } },
+                    scales: { y: { beginAtZero: true } }
                 }
             });
-        }
-
-        function changeTimelineView(type) {
-            $('.btn-group .btn').removeClass('active');
-            $(event.target).addClass('active');
-
-            // Update chart based on view type
-            const labels = type === 'days' ?
-                ['0-7 days', '8-15 days', '16-30 days', '31-60 days', '61-90 days'] :
-                type === 'weeks' ?
-                ['This Week', 'Next Week', '2 Weeks', '3-4 Weeks', '1-2 Months'] :
-                ['This Month', 'Next Month', '2 Months', '3 Months', '4-6 Months'];
-
-            timelineChartInstance.data.labels = labels;
-            timelineChartInstance.update();
-        }
-
-        function filterByCategory(category) {
-            if (!category) {
-                $('.expiry-row').show();
-            } else {
-                $('.expiry-row').hide();
-                $(`.expiry-row[data-category="${category}"]`).show();
-            }
-        }
-
-        function filterByLocation(location) {
-            // This would filter by location in a real app
-            alert('Location filtering would be implemented with location data');
-        }
-
-        function viewBatchDetails(batchId) {
-            // Load batch details via AJAX
-            $('#batchActionsContent').html(`
-                <div class="text-center py-4">
-                    <div class="spinner-border text-primary" role="status">
-                        <span class="visually-hidden">Loading...</span>
-                    </div>
-                </div>
-            `);
-
-            $('#batchActionsModal').modal('show');
-
-            // Simulate API call
-            setTimeout(() => {
-                $('#batchActionsContent').html(`
-                    <div class="row">
-                        <div class="col-md-6">
-                            <h6>Batch Information</h6>
-                            <table class="table table-sm">
-                                <tr><th>Batch Number:</th><td>BATCH-${batchId}</td></tr>
-                                <tr><th>Product:</th><td>Sample Product ${batchId}</td></tr>
-                                <tr><th>Manufacture Date:</th><td>Jan 15, 2024</td></tr>
-                                <tr><th>Expiry Date:</th><td>Jul 15, 2024</td></tr>
-                                <tr><th>Days Left:</th><td><span class="badge bg-warning">45 days</span></td></tr>
-                            </table>
-                        </div>
-                        <div class="col-md-6">
-                            <h6>Stock Information</h6>
-                            <table class="table table-sm">
-                                <tr><th>Initial Quantity:</th><td>1000 units</td></tr>
-                                <tr><th>Remaining Quantity:</th><td>450 units</td></tr>
-                                <tr><th>Cost Price:</th><td>$2.50/unit</td></tr>
-                                <tr><th>Stock Value:</th><td>$1,125.00</td></tr>
-                                <tr><th>Locations:</th><td>Main Store, Warehouse</td></tr>
-                            </table>
-                        </div>
-                    </div>
-                    <div class="row mt-3">
-                        <div class="col-md-12">
-                            <h6>Recommended Actions</h6>
-                            <div class="d-grid gap-2">
-                                <button class="btn btn-outline-success" onclick="createPromotion(${batchId})">
-                                    <i class="bi bi-tag"></i> Create Promotional Sale
-                                </button>
-                                <button class="btn btn-outline-warning" onclick="transferBatch(${batchId})">
-                                    <i class="bi bi-arrow-left-right"></i> Transfer to High-Traffic Store
-                                </button>
-                                <button class="btn btn-outline-info" onclick="createBundle(${batchId})">
-                                    <i class="bi bi-box"></i> Create Product Bundle
-                                </button>
-                                <button class="btn btn-outline-danger" onclick="markForReturn(${batchId})">
-                                    <i class="bi bi-arrow-return-left"></i> Return to Supplier
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                `);
-            }, 500);
-        }
-
-        function createPromotion(batchId) {
-            if (confirm('Create promotional sale for this batch?')) {
-                const discount = prompt('Enter discount percentage:', '20');
-                if (discount) {
-                    alert(`Creating ${discount}% promotional sale for batch ${batchId}...`);
-                    // Implementation would create promotion via API
-                }
-            }
-        }
-
-        function transferBatch(batchId) {
-            alert(`Initiating transfer for batch ${batchId}...`);
-            // Implementation would open transfer form
-        }
-
-        function markForReturn(batchId) {
-            if (confirm('Mark this batch for return to supplier?')) {
-                const reason = prompt('Reason for return:');
-                if (reason) {
-                    alert(`Batch ${batchId} marked for return: ${reason}`);
-                    // Implementation would mark batch for return via API
-                }
-            }
-        }
-
-        function createSaleForBatch(batchId) {
-            alert(`Creating quick sale for batch ${batchId}...`);
-            // Implementation would create sale via API
-        }
-
-        function createBundle(batchId) {
-            alert(`Creating product bundle including batch ${batchId}...`);
-            // Implementation would create bundle via API
-        }
-
-        function showAllUrgent() {
-            alert('Showing all urgent expiries...');
-            // Implementation would filter table to show only urgent
-        }
-
-        function exportExpiryToExcel() {
-            alert('Exporting expiry data to Excel...');
-            // Implementation would generate Excel file
-        }
-
-        function sendExpiryAlert() {
-            if (confirm('Send expiry alert email to managers?')) {
-                alert('Expiry alert email sent to all managers.');
-                // Implementation would send email via API
-            }
         }
 
         function printExpiryReport() {
             window.print();
         }
-
-        // Auto-refresh for urgent expiries
-        setInterval(() => {
-            const urgentRows = $('.expiry-row').filter((i, row) => {
-                const daysText = $(row).find('td:nth-child(5) .display-6').text();
-                const daysLeft = parseInt(daysText) || 0;
-                return daysLeft <= 7;
-            });
-
-            if (urgentRows.length > 0) {
-                // Flash urgent rows
-                urgentRows.addClass('table-danger');
-                setTimeout(() => urgentRows.removeClass('table-danger'), 1000);
-            }
-        }, 30000); // Every 30 seconds
     </script>
 }
 
 @functions {
-    private string GetExpiryCardColor(int days, int threshold)
+    private string GetExpiryCardColor(int days)
     {
         return days switch
         {

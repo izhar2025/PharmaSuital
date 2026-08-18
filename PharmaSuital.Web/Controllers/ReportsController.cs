@@ -118,11 +118,32 @@ namespace PharmaSuital.Web.Controllers
 
         // GET: /Reports/Expiry
         [Authorize(Roles = "Admin,Pharmacist")]
-        public async Task<IActionResult> Expiry(int days = 90)
+        public async Task<IActionResult> Expiry(int days = 90, int? locationId = null, string category = null, int pageNumber = 1)
         {
-            var expiringBatches = await _productService.GetExpiringBatchesForReportAsync(days);
-            ViewBag.Days = days;
-            return View(expiringBatches);
+            var batchesPage = await _productService.GetExpiringBatchesPagedAsync(pageNumber, 20, days, locationId, category);
+            var summary = await _productService.GetExpirySummaryAsync(days, locationId, category);
+            var timeline = await _productService.GetExpiryTimelineAsync(days, locationId, category);
+            var categoryBreakdown = await _productService.GetExpiryCategoryBreakdownAsync(days, locationId);
+            var monthlyForecast = await _productService.GetExpiryMonthlyForecastAsync(6, locationId);
+            var locations = await _locationService.GetAllLocationsAsync();
+
+            var model = new ExpiryReportViewModel
+            {
+                Batches = batchesPage,
+                TotalExpiringCount = summary.Total,
+                CriticalCount = summary.Critical,
+                WarningCount = summary.Warning,
+                TimelineLabels = timeline,
+                CategoryExpiryCounts = categoryBreakdown,
+                MonthlyForecast = monthlyForecast,
+                Locations = locations,
+                Categories = ProductCategories.ToList(),
+                Days = days,
+                LocationId = locationId,
+                Category = category
+            };
+
+            return View(model);
         }
 
         [Authorize(Roles = "Admin,StoreManager")]
