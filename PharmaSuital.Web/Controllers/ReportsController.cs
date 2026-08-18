@@ -46,9 +46,12 @@ namespace PharmaSuital.Web.Controllers
         }
 
         // GET: /Reports
-        public IActionResult Index()
+        public async Task<IActionResult> Index()
         {
-            return View();
+            // Reuse the dashboard aggregate (already computes Today's Sales/Low Stock/Expiring counts)
+            // instead of the old client-side Math.random() "quick stats".
+            var dashboard = await _reportService.GetDashboardDataAsync();
+            return View(dashboard);
         }
 
         // GET: /Reports/Sales
@@ -228,6 +231,29 @@ namespace PharmaSuital.Web.Controllers
         {
             var pdfBytes = await _reportService.GenerateTransferReportAsync(status);
             return File(pdfBytes, "application/pdf", $"TransferReport_{DateTime.UtcNow:yyyyMMdd}.pdf");
+        }
+
+        // GET: /Reports/Financial
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> Financial(DateTime? startDate, DateTime? endDate, int? locationId)
+        {
+            var start = (startDate ?? DateTime.UtcNow.AddMonths(-1)).Date;
+            var end = (endDate ?? DateTime.UtcNow).Date;
+
+            var model = await _saleService.GetFinancialReportAsync(start, end, locationId);
+            model.Locations = await _locationService.GetAllLocationsAsync();
+            model.StartDate = start.ToString("yyyy-MM-dd");
+            model.EndDate = end.ToString("yyyy-MM-dd");
+            model.LocationId = locationId;
+
+            return View(model);
+        }
+
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> DownloadFinancialReport(DateTime startDate, DateTime endDate, int? locationId = null)
+        {
+            var pdfBytes = await _reportService.GenerateFinancialReportAsync(startDate, endDate, locationId);
+            return File(pdfBytes, "application/pdf", $"FinancialReport_{startDate:yyyyMMdd}_{endDate:yyyyMMdd}.pdf");
         }
 
         [Authorize(Roles = "Admin,StoreManager")]

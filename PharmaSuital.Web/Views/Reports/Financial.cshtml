@@ -1,0 +1,189 @@
+@using PharmaSuital.Models.ViewModels
+<!-- FINANCIAL (PROFIT & LOSS) REPORTS VIEW (Reports/Financial.cshtml) -->
+@model FinancialReportViewModel
+@{
+    ViewData["Title"] = "Financial Reports";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1><i class="bi bi-graph-up-arrow"></i> Financial Reports</h1>
+        <p class="text-muted">Revenue, cost of goods sold, and gross margin</p>
+    </div>
+    <div>
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> All Reports
+        </a>
+    </div>
+</div>
+
+<div class="alert alert-secondary">
+    <i class="bi bi-shield-lock"></i> This report contains cost and margin data — visible to Admins only.
+</div>
+
+<!-- Date Filter -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">From Date</label>
+                <input type="date" name="startDate" class="form-control" value="@Model.StartDate">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">To Date</label>
+                <input type="date" name="endDate" class="form-control" value="@Model.EndDate">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Location</label>
+                <select name="locationId" class="form-select">
+                    <option value="">All Locations</option>
+                    @foreach (var loc in Model.Locations)
+                    {
+                        <option value="@loc.Id" selected="@(Model.LocationId == loc.Id)">@loc.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-filter"></i> Apply Filter
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Financial Summary -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Total Revenue</h5>
+                        <h2 class="mb-0">@Model.TotalRevenue.ToString("C")</h2>
+                    </div>
+                    <i class="bi bi-cash-coin" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-secondary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Cost of Goods Sold</h5>
+                        <h2 class="mb-0">@Model.TotalCogs.ToString("C")</h2>
+                    </div>
+                    <i class="bi bi-box-seam" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title">Gross Margin</h5>
+                        <h2 class="mb-0">@Model.GrossMargin.ToString("C")</h2>
+                        <small>@Model.MarginPercent.ToString("P1") margin</small>
+                    </div>
+                    <i class="bi bi-graph-up" style="font-size: 2rem;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.EstimatedCostLineCount > 0)
+{
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle"></i>
+        @Model.EstimatedCostLineCount sale line item(s) used estimated product cost (no batch cost was recorded, since the sale
+        drew from general stock rather than a specific batch). COGS for those lines is an estimate.
+    </div>
+}
+
+<!-- Monthly Breakdown -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5><i class="bi bi-bar-chart"></i> Monthly Revenue vs. COGS</h5>
+        <a href="@Url.Action("DownloadFinancialReport", new { startDate = Model.StartDate, endDate = Model.EndDate, locationId = Model.LocationId })"
+           class="btn btn-sm btn-outline-danger">
+            <i class="bi bi-file-earmark-pdf"></i> PDF
+        </a>
+    </div>
+    <div class="card-body">
+        <canvas id="financialChart" height="250"></canvas>
+
+        <div class="table-responsive mt-4">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Month</th>
+                        <th>Revenue</th>
+                        <th>COGS</th>
+                        <th>Margin</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.MonthlyRevenue.Any())
+                    {
+                        @foreach (var month in Model.MonthlyRevenue.Keys)
+                        {
+                            var revenue = Model.MonthlyRevenue[month];
+                            var cogs = Model.MonthlyCogs.GetValueOrDefault(month);
+                            var margin = revenue - cogs;
+                            <tr>
+                                <td>@month</td>
+                                <td>@revenue.ToString("C")</td>
+                                <td>@cogs.ToString("C")</td>
+                                <td class="@(margin >= 0 ? "text-success" : "text-danger")">@margin.ToString("C")</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="4" class="text-center py-4 text-muted">No sales in this date range</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const monthLabels = @Json.Serialize(Model.MonthlyRevenue.Keys);
+        const revenueData = @Json.Serialize(Model.MonthlyRevenue.Values);
+        const cogsData = @Json.Serialize(Model.MonthlyCogs.Values);
+
+        $(document).ready(function() {
+            const ctx = document.getElementById('financialChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: monthLabels,
+                    datasets: [
+                        { label: 'Revenue', data: revenueData, backgroundColor: '#0d6efd' },
+                        { label: 'COGS', data: cogsData, backgroundColor: '#6c757d' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { position: 'top' } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { callback: function(value) { return '$' + value.toLocaleString(); } }
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+}

@@ -11,5 +11,6 @@ namespace PharmaSuital.Web.Services.Interfaces
         Task<byte[]> GenerateClientReportAsync();
         Task<byte[]> GenerateLoanReportAsync(string status = null);
         Task<byte[]> GenerateTransferReportAsync(string status = null);
+        Task<byte[]> GenerateFinancialReportAsync(DateTime startDate, DateTime endDate, int? locationId = null);
     }
 }

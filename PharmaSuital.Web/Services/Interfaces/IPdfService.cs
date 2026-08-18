@@ -1,4 +1,5 @@
 ﻿using PharmaSuital.Models.Entities;
+using PharmaSuital.Models.ViewModels;
 
 namespace PharmaSuital.Web.Services.Interfaces
 {
@@ -13,6 +14,7 @@ namespace PharmaSuital.Web.Services.Interfaces
         Task<byte[]> GenerateClientReportPdfAsync();
         Task<byte[]> GenerateLoanReportPdfAsync(string status = null);
         Task<byte[]> GenerateTransferReportPdfAsync(string status = null);
+        Task<byte[]> GenerateFinancialReportPdfAsync(FinancialReportViewModel report, DateTime startDate, DateTime endDate);
     }
 
 }

@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PharmaSuital.Data;
 using PharmaSuital.Models.Entities;
+using PharmaSuital.Models.ViewModels;
 using PharmaSuital.Web.Services.Interfaces;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -794,7 +795,111 @@ namespace PharmaSuital.Web.Services.Implementations
         }
 
         // ====================================================================
-        // 8. GENERIC REPORT PDF (Placeholder for custom reports)
+        // 8. FINANCIAL (PROFIT & LOSS) REPORT PDF
+        // ====================================================================
+        public async Task<byte[]> GenerateFinancialReportPdfAsync(FinancialReportViewModel report, DateTime startDate, DateTime endDate)
+        {
+            var companyName = _configuration["AppSettings:CompanyName"] ?? "PharmaSuital";
+
+            var document = Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4);
+                    page.Margin(30);
+                    page.DefaultTextStyle(x => x.FontSize(10));
+
+                    page.Header().Column(column =>
+                    {
+                        column.Item().AlignCenter().Text(companyName).FontSize(18).Bold();
+                        column.Item().AlignCenter().Text("Financial Report").FontSize(14).Bold();
+                        column.Item().AlignCenter().Text($"Period: {startDate:dd MMM yyyy} - {endDate:dd MMM yyyy}").FontSize(10);
+                        column.Item().PaddingTop(10).LineHorizontal(2);
+                    });
+
+                    page.Content().PaddingTop(20).Column(column =>
+                    {
+                        column.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(columns =>
+                            {
+                                columns.RelativeColumn();
+                                columns.RelativeColumn();
+                            });
+
+                            table.Cell().Element(TotalCellStyle).Text("Total Revenue:");
+                            table.Cell().Element(TotalCellStyle).AlignRight().Text($"${report.TotalRevenue:F2}");
+
+                            table.Cell().Element(TotalCellStyle).Text("Cost of Goods Sold:");
+                            table.Cell().Element(TotalCellStyle).AlignRight().Text($"${report.TotalCogs:F2}");
+
+                            table.Cell().Element(TotalCellStyleBold).Background(Colors.Blue.Lighten4).Text("Gross Margin:");
+                            table.Cell().Element(TotalCellStyleBold).Background(Colors.Blue.Lighten4).AlignRight().Text($"${report.GrossMargin:F2} ({report.MarginPercent:P1})");
+
+                            static IContainer TotalCellStyle(IContainer c) => c.BorderBottom(1).BorderColor(Colors.Grey.Lighten3).PaddingVertical(5);
+                            static IContainer TotalCellStyleBold(IContainer c) => c.BorderBottom(2).BorderColor(Colors.Blue.Medium).PaddingVertical(7);
+                        });
+
+                        if (report.EstimatedCostLineCount > 0)
+                        {
+                            column.Item().PaddingTop(10).Text(
+                                $"Note: {report.EstimatedCostLineCount} sale line item(s) used estimated product cost " +
+                                "(no batch cost was recorded), since the sale drew from general stock rather than a specific batch.")
+                                .FontSize(8).Italic().FontColor(Colors.Grey.Darken1);
+                        }
+
+                        column.Item().PaddingTop(20).Text("Monthly Breakdown").Bold().FontSize(12);
+                        column.Item().PaddingTop(10).Table(table =>
+                        {
+                            table.ColumnsDefinition(columns =>
+                            {
+                                columns.RelativeColumn(2);
+                                columns.RelativeColumn(2);
+                                columns.RelativeColumn(2);
+                                columns.RelativeColumn(2);
+                            });
+
+                            table.Header(header =>
+                            {
+                                header.Cell().Element(HeaderStyle).Text("Month");
+                                header.Cell().Element(HeaderStyle).Text("Revenue");
+                                header.Cell().Element(HeaderStyle).Text("COGS");
+                                header.Cell().Element(HeaderStyle).Text("Margin");
+
+                                static IContainer HeaderStyle(IContainer c) => c.Background(Colors.Grey.Lighten2).Padding(5).BorderBottom(1);
+                            });
+
+                            foreach (var month in report.MonthlyRevenue.Keys)
+                            {
+                                var revenue = report.MonthlyRevenue[month];
+                                var cogs = report.MonthlyCogs.GetValueOrDefault(month);
+                                var margin = revenue - cogs;
+
+                                table.Cell().Element(CellStyle).Text(month);
+                                table.Cell().Element(CellStyle).AlignRight().Text($"${revenue:F2}");
+                                table.Cell().Element(CellStyle).AlignRight().Text($"${cogs:F2}");
+                                table.Cell().Element(CellStyle).AlignRight().Text($"${margin:F2}");
+
+                                static IContainer CellStyle(IContainer c) => c.BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(5);
+                            }
+                        });
+                    });
+
+                    page.Footer().AlignCenter().Text(text =>
+                    {
+                        text.Span("Page ");
+                        text.CurrentPageNumber();
+                        text.Span(" of ");
+                        text.TotalPages();
+                    });
+                });
+            });
+
+            return await Task.Run(() => document.GeneratePdf());
+        }
+
+        // ====================================================================
+        // 9. GENERIC REPORT PDF (Placeholder for custom reports)
         // ====================================================================
         public async Task<byte[]> GenerateReportPdfAsync(string title, object data)
         {

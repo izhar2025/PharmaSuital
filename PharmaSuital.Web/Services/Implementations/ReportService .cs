@@ -79,4 +79,10 @@ public class ReportService : IReportService
     {
         return await _pdfService.GenerateTransferReportPdfAsync(status);
     }
+
+    public async Task<byte[]> GenerateFinancialReportAsync(DateTime startDate, DateTime endDate, int? locationId = null)
+    {
+        var report = await _saleService.GetFinancialReportAsync(startDate, endDate, locationId);
+        return await _pdfService.GenerateFinancialReportPdfAsync(report, startDate, endDate);
+    }
 }

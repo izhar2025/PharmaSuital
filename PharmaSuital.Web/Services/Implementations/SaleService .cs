@@ -313,6 +313,79 @@ namespace PharmaSuital.Web.Services.Implementations
             }
         }
 
+        public async Task<FinancialReportViewModel> GetFinancialReportAsync(DateTime startDate, DateTime endDate, int? locationId = null)
+        {
+            var query = _context.SaleItems
+                .Include(si => si.Sale)
+                .Include(si => si.Batch)
+                .Include(si => si.Product)
+                .Where(si => si.Sale.SaleDate >= startDate && si.Sale.SaleDate <= endDate && !si.Sale.IsReturned);
+
+            if (locationId.HasValue)
+            {
+                query = query.Where(si => si.Sale.LocationId == locationId.Value);
+            }
+
+            // Materialize first, then compute COGS in memory: whether a batch cost applies is a
+            // per-row conditional (BatchId != null ? Batch.CostPrice : Product.CostPrice) that's
+            // simpler to reason about correctly outside SQL translation, and this mirrors the
+            // in-memory aggregation PdfService.ComposeSalesReportContent already does for reports.
+            var rows = await query
+                .Select(si => new
+                {
+                    si.Sale.SaleDate,
+                    si.TotalPrice,
+                    si.Quantity,
+                    si.BatchId,
+                    BatchCost = si.Batch != null ? si.Batch.CostPrice : (decimal?)null,
+                    ProductCost = si.Product.CostPrice
+                })
+                .ToListAsync();
+
+            decimal totalRevenue = 0, totalCogs = 0;
+            var estimatedCount = 0;
+            var monthlyBuckets = new SortedDictionary<DateTime, (string Label, decimal Revenue, decimal Cogs)>();
+
+            foreach (var row in rows)
+            {
+                var usedBatchCost = row.BatchId.HasValue && row.BatchCost.HasValue;
+                var cogs = usedBatchCost ? row.Quantity * row.BatchCost!.Value : row.Quantity * row.ProductCost;
+                if (!usedBatchCost)
+                {
+                    estimatedCount++;
+                }
+
+                totalRevenue += row.TotalPrice;
+                totalCogs += cogs;
+
+                var monthKey = new DateTime(row.SaleDate.Year, row.SaleDate.Month, 1);
+                if (!monthlyBuckets.TryGetValue(monthKey, out var bucket))
+                {
+                    bucket = (monthKey.ToString("MMM yyyy"), 0, 0);
+                }
+                bucket.Revenue += row.TotalPrice;
+                bucket.Cogs += cogs;
+                monthlyBuckets[monthKey] = bucket;
+            }
+
+            var monthlyRevenue = new Dictionary<string, decimal>();
+            var monthlyCogs = new Dictionary<string, decimal>();
+            foreach (var bucket in monthlyBuckets.Values)
+            {
+                monthlyRevenue[bucket.Label] = bucket.Revenue;
+                monthlyCogs[bucket.Label] = bucket.Cogs;
+            }
+
+            return new FinancialReportViewModel
+            {
+                TotalRevenue = totalRevenue,
+                TotalCogs = totalCogs,
+                EstimatedCostLineCount = estimatedCount,
+                MonthlyRevenue = monthlyRevenue,
+                MonthlyCogs = monthlyCogs
+            };
+        }
+
         private static bool IsUniqueConstraintViolation(DbUpdateException ex)
         {
             return ex.InnerException is SqlException sqlEx && (sqlEx.Number == 2601 || sqlEx.Number == 2627);

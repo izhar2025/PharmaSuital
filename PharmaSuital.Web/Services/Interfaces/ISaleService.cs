@@ -35,5 +35,9 @@ namespace PharmaSuital.Web.Services.Interfaces
         Task<Dictionary<string, decimal>> GetPaymentMethodTotalsAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null);
         Task<Dictionary<string, decimal>> GetLocationTotalsAsync(DateTime startDate, DateTime endDate, string category = null);
         Task<IEnumerable<TopProductViewModel>> GetTopSellingProductsAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null, int count = 5);
+
+        // Financial report support (Reports/Financial) — revenue vs. cost-of-goods-sold and gross
+        // margin computed from SaleItems.
+        Task<FinancialReportViewModel> GetFinancialReportAsync(DateTime startDate, DateTime endDate, int? locationId = null);
     }
 }
