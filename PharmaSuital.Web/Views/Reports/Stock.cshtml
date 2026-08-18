@@ -1,6 +1,7 @@
-﻿@using PharmaSuital.Models.Entities
+@using PharmaSuital.Models.Entities
+@using PharmaSuital.Models.ViewModels
 <!-- 3. STOCK REPORTS VIEW (Reports/Stock.cshtml) -->
-@model IEnumerable<Product>
+@model StockReportViewModel
 @{
     ViewData["Title"] = "Stock Reports";
     var lowStockProducts = ViewBag.LowStockProducts as IEnumerable<Product>;
@@ -21,43 +22,46 @@
 <!-- Quick Filters -->
 <div class="card mb-4">
     <div class="card-body">
-        <div class="row g-3">
+        <form method="get" class="row g-3">
             <div class="col-md-3">
                 <label class="form-label">Stock Status</label>
-                <select class="form-select" onchange="filterByStatus(this.value)">
+                <select name="status" class="form-select">
                     <option value="">All Products</option>
-                    <option value="low">Low Stock</option>
-                    <option value="critical">Critical Stock</option>
-                    <option value="out">Out of Stock</option>
-                    <option value="good">Good Stock</option>
+                    <option value="low" selected="@(Model.Status == "low")">Low Stock</option>
+                    <option value="critical" selected="@(Model.Status == "critical")">Critical Stock</option>
+                    <option value="out" selected="@(Model.Status == "out")">Out of Stock</option>
+                    <option value="good" selected="@(Model.Status == "good")">Good Stock</option>
                 </select>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Category</label>
-                <select class="form-select" onchange="filterByCategory(this.value)">
+                <select name="category" class="form-select">
                     <option value="">All Categories</option>
-                    <option value="Tablet">Tablet</option>
-                    <option value="Syrup">Syrup</option>
-                    <option value="Injectable">Injectable</option>
-                    <option value="Capsule">Capsule</option>
-                    <option value="Ointment">Ointment</option>
+                    @foreach (var cat in Model.Categories)
+                    {
+                        <option value="@cat" selected="@(Model.Category == cat)">@cat</option>
+                    }
                 </select>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Location</label>
-                <select class="form-select" onchange="filterByLocation(this.value)">
+                <select name="locationId" class="form-select">
                     <option value="">All Locations</option>
-                    <option value="1">Main Store</option>
-                    <option value="2">Warehouse</option>
-                    <option value="3">Branch Store</option>
+                    @foreach (var loc in Model.Locations)
+                    {
+                        <option value="@loc.Id" selected="@(Model.LocationId == loc.Id)">@loc.Name</option>
+                    }
                 </select>
             </div>
-            <div class="col-md-3 d-flex align-items-end">
-                <button class="btn btn-outline-secondary w-100" onclick="clearFilters()">
-                    <i class="bi bi-x-circle"></i> Clear Filters
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-filter"></i> Apply
                 </button>
+                <a asp-action="Stock" class="btn btn-outline-secondary w-100">
+                    <i class="bi bi-x-circle"></i> Clear
+                </a>
             </div>
-        </div>
+        </form>
     </div>
 </div>
 
@@ -69,7 +73,7 @@
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h5 class="card-title">Total Products</h5>
-                        <h2 class="mb-0" id="totalProducts">0</h2>
+                        <h2 class="mb-0">@Model.TotalProductCount</h2>
                     </div>
                     <i class="bi bi-capsule" style="font-size: 2rem;"></i>
                 </div>
@@ -83,7 +87,7 @@
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h5 class="card-title">Total Stock Value</h5>
-                        <h2 class="mb-0" id="totalStockValue">$0</h2>
+                        <h2 class="mb-0">@Model.TotalStockValue.ToString("C")</h2>
                     </div>
                     <i class="bi bi-cash-stack" style="font-size: 2rem;"></i>
                 </div>
@@ -96,8 +100,8 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h5 class="card-title">Low Stock Items</h5>
-                        <h2 class="mb-0" id="lowStockCount">0</h2>
+                        <h5 class="card-title">Low/Critical/Out Items</h5>
+                        <h2 class="mb-0">@Model.LowStockCount</h2>
                     </div>
                     <i class="bi bi-exclamation-triangle" style="font-size: 2rem;"></i>
                 </div>
@@ -106,12 +110,12 @@
     </div>
 
     <div class="col-md-3">
-        <div class="card text-white bg-danger">
+        <div class="card text-white bg-info">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h5 class="card-title">Out of Stock</h5>
-                        <h2 class="mb-0" id="outOfStockCount">0</h2>
+                        <h5 class="card-title">Total Stock Units</h5>
+                        <h2 class="mb-0">@Model.TotalStockQuantity</h2>
                     </div>
                     <i class="bi bi-box" style="font-size: 2rem;"></i>
                 </div>
@@ -186,10 +190,7 @@
     <div class="card-header d-flex justify-content-between align-items-center">
         <h5><i class="bi bi-table"></i> Stock Report</h5>
         <div>
-            <button class="btn btn-sm btn-outline-primary" onclick="exportStockToExcel()">
-                <i class="bi bi-file-earmark-excel"></i> Excel
-            </button>
-            <a href="@Url.Action("DownloadStockReport")" class="btn btn-sm btn-outline-danger">
+            <a href="@Url.Action("DownloadStockReport", new { locationId = Model.LocationId })" class="btn btn-sm btn-outline-danger">
                 <i class="bi bi-file-earmark-pdf"></i> PDF
             </a>
             <button class="btn btn-sm btn-outline-success" onclick="printStockReport()">
@@ -199,7 +200,7 @@
     </div>
     <div class="card-body">
         <div class="table-responsive">
-            <table class="table table-hover" id="stockTable">
+            <table class="table table-hover">
                 <thead>
                     <tr>
                         <th>Product</th>
@@ -214,107 +215,117 @@
                         <th>Actions</th>
                     </tr>
                 </thead>
-                <tbody id="stockTableBody">
-                    @foreach (var product in Model.OrderBy(p => p.Name))
+                <tbody>
+                    @if (Model.Products.Items.Any())
                     {
-                        var totalStock = product.Stocks?.Sum(s => s.Quantity) ?? 0;
-                        var stockValue = totalStock * product.CostPrice;
-                        var stockStatus = totalStock == 0 ? "out" :
-                        totalStock <= product.SafetyStock ? "critical" :
-                        totalStock <= product.ReorderLevel ? "low" : "good";
+                        @foreach (var product in Model.Products.Items)
+                        {
+                            var totalStock = product.Stocks?.Sum(s => s.Quantity) ?? 0;
+                            var stockValue = totalStock * product.CostPrice;
+                            var stockStatus = totalStock == 0 ? "out" :
+                            totalStock <= product.SafetyStock ? "critical" :
+                            totalStock <= product.ReorderLevel ? "low" : "good";
 
-                        <tr class="stock-row"
-                            data-status="@stockStatus"
-                            data-category="@product.Category"
-                            data-location="all">
-                            <td>
-                                <div>
-                                    <strong>@product.Name</strong><br>
-                                    <small class="text-muted">@product.GenericName</small>
-                                </div>
-                            </td>
-                            <td>
-                                <span class="badge bg-info">@product.Category</span>
-                            </td>
-                            <td>
-                                <code>@product.SKU</code>
-                            </td>
-                            <td>
-                                <div class="d-flex align-items-center">
-                                    <div class="progress flex-grow-1" style="height: 10px;">
-                                        @{
-                                            var maxLevel = product.ReorderLevel * 3;
-                                            var percentage = totalStock > 0 ?
-                                            Math.Min((totalStock * 100) / Math.Max(maxLevel, 1), 100) : 0;
-                                            var progressClass = stockStatus == "out" ? "bg-danger" :
-                                            stockStatus == "critical" ? "bg-danger" :
-                                            stockStatus == "low" ? "bg-warning" : "bg-success";
-                                        }
-                                        <div class="progress-bar @progressClass"
-                                             style="width: @percentage%"
-                                             title="@totalStock units"></div>
+                            <tr>
+                                <td>
+                                    <div>
+                                        <strong>@product.Name</strong><br>
+                                        <small class="text-muted">@product.GenericName</small>
                                     </div>
-                                    <span class="ms-2 fw-bold">@totalStock</span>
-                                </div>
-                            </td>
-                            <td>
-                                <span class="fw-bold">@product.ReorderLevel</span>
-                            </td>
-                            <td>
-                                @switch (stockStatus)
-                                {
-                                    case "out":
-                                        <span class="badge bg-danger">Out of Stock</span>
-                                        break;
-                                    case "critical":
-                                        <span class="badge bg-danger">Critical</span>
-                                        break;
-                                    case "low":
-                                        <span class="badge bg-warning">Low Stock</span>
-                                        break;
-                                    case "good":
-                                        <span class="badge bg-success">Good</span>
-                                        break;
-                                }
-                            </td>
-                            <td>
-                                <strong class="text-success">@stockValue.ToString("C")</strong><br>
-                                <small class="text-muted">@product.CostPrice.ToString("C")/unit</small>
-                            </td>
-                            <td>
-                                @{
-                                    var lastBatch = product.Batches?.OrderByDescending(b => b.CreatedAt).FirstOrDefault();
-                                    var lastRestock = lastBatch?.CreatedAt.ToString("MMM dd, yyyy") ?? "Never";
-                                }
-                                <small class="text-muted">@lastRestock</small>
-                            </td>
-                            <td>
-                                @{
-                                    var locations = product.Stocks?.Select(s => s.Location?.Name).Distinct();
-                                    var locationCount = locations?.Count() ?? 0;
-                                }
-                                @if (locationCount > 0)
-                                {
-                                    <small>@locationCount location(s)</small>
-                            
-                                    <br>
-                                    <small class="text-muted">@string.Join(", ", locations?.Take(2) ?? new List<string>())@(locationCount > 2 ? "..." : "")</small>
-                                }
-                                else
-                                {
-                                    <span class="text-muted">No stock</span>
-                                }
-                            </td>
-                            <td>
-                                <div class="btn-group btn-group-sm">
-                                    <a asp-controller="Products" asp-action="Details" asp-route-id="@product.Id"
-                                       class="btn btn-outline-primary">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
-                                    <a asp-controller="Stock" asp-action="ProductStock" asp-route-id="@product.Id"
-                                       class="btn btn-outline-info">
-                                        <i class="bi bi-graph-up"></i>
-                                    </a>
+                                </td>
+                                <td>
+                                    <span class="badge bg-info">@product.Category</span>
+                                </td>
+                                <td>
+                                    <code>@product.SKU</code>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="progress flex-grow-1" style="height: 10px;">
+                                            @{
+                                                var maxLevel = product.ReorderLevel * 3;
+                                                var percentage = totalStock > 0 ?
+                                                Math.Min((totalStock * 100) / Math.Max(maxLevel, 1), 100) : 0;
+                                                var progressClass = stockStatus == "out" ? "bg-danger" :
+                                                stockStatus == "critical" ? "bg-danger" :
+                                                stockStatus == "low" ? "bg-warning" : "bg-success";
+                                            }
+                                            <div class="progress-bar @progressClass"
+                                                 style="width: @percentage%"
+                                                 title="@totalStock units"></div>
+                                        </div>
+                                        <span class="ms-2 fw-bold">@totalStock</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="fw-bold">@product.ReorderLevel</span>
+                                </td>
+                                <td>
+                                    @switch (stockStatus)
+                                    {
+                                        case "out":
+                                            <span class="badge bg-danger">Out of Stock</span>
+                                            break;
+                                        case "critical":
+                                            <span class="badge bg-danger">Critical</span>
+                                            break;
+                                        case "low":
+                                            <span class="badge bg-warning">Low Stock</span>
+                                            break;
+                                        case "good":
+                                            <span class="badge bg-success">Good</span>
+                                            break;
+                                    }
+                                </td>
+                                <td>
+                                    <strong class="text-success">@stockValue.ToString("C")</strong><br>
+                                    <small class="text-muted">@product.CostPrice.ToString("C")/unit</small>
+                                </td>
+                                <td>
+                                    @{
+                                        var lastBatch = product.Batches?.OrderByDescending(b => b.CreatedAt).FirstOrDefault();
+                                        var lastRestock = lastBatch?.CreatedAt.ToString("MMM dd, yyyy") ?? "Never";
+                                    }
+                                    <small class="text-muted">@lastRestock</small>
+                                </td>
+                                <td>
+                                    @{
+                                        var locations = product.Stocks?.Where(s => s.Location != null).Select(s => s.Location.Name).Distinct().ToList() ?? new List<string>();
+                                    }
+                                    @if (locations.Any())
+                                    {
+                                        <small>@locations.Count location(s)</small>
+                                        <br>
+                                        <small class="text-muted">@string.Join(", ", locations.Take(2))@(locations.Count > 2 ? "..." : "")</small>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">No stock</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <a asp-controller="Products" asp-action="Details" asp-route-id="@product.Id"
+                                           class="btn btn-outline-primary">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        <a asp-controller="Stock" asp-action="ProductStock" asp-route-id="@product.Id"
+                                           class="btn btn-outline-info">
+                                            <i class="bi bi-graph-up"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="10" class="text-center py-5">
+                                <div class="text-muted">
+                                    <i class="bi bi-box" style="font-size: 3rem;"></i>
+                                    <h5 class="mt-3">No products found</h5>
+                                    <p>Try adjusting your filters</p>
                                 </div>
                             </td>
                         </tr>
@@ -322,6 +333,7 @@
                 </tbody>
             </table>
         </div>
+        @await Html.PartialAsync("_Pager", new PagerModel(Model.Products.PageNumber, Model.Products.TotalPages))
     </div>
 </div>
 
@@ -343,13 +355,35 @@
                 <h5><i class="bi bi-clock-history"></i> Restock Recommendations</h5>
             </div>
             <div class="card-body">
-                <div class="list-group list-group-flush" id="restockRecommendations">
-                    <!-- Would be populated via JavaScript -->
-                    <div class="text-center py-4">
-                        <div class="spinner-border text-primary" role="status">
-                            <span class="visually-hidden">Loading...</span>
-                        </div>
-                    </div>
+                <div class="list-group list-group-flush">
+                    @if (Model.RestockRecommendations.Any())
+                    {
+                        @foreach (var rec in Model.RestockRecommendations.Take(10))
+                        {
+                            var urgencyClass = rec.Urgency == "High" ? "danger" : "warning";
+                            var urgencyIcon = rec.Urgency == "High" ? "exclamation-triangle" : "exclamation-circle";
+                            <div class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong>@rec.ProductName</strong><br>
+                                        <small class="text-muted">Current: @rec.CurrentStock | Reorder Level: @rec.ReorderLevel</small>
+                                    </div>
+                                    <div class="text-end">
+                                        <span class="badge bg-@urgencyClass">
+                                            <i class="bi bi-@urgencyIcon"></i> @rec.Urgency.ToUpper()
+                                        </span>
+                                        <div class="mt-1">
+                                            <small>Order: @rec.SuggestedOrderQty units</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <p class="text-muted text-center py-4 mb-0">No products currently need restocking.</p>
+                    }
                 </div>
             </div>
         </div>
@@ -359,72 +393,36 @@
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        let categoryChartInstance;
-        let valueChartInstance;
+        const categoryLabels = @Json.Serialize(Model.CategoryQuantities.Keys);
+        const categoryQuantities = @Json.Serialize(Model.CategoryQuantities.Values);
+        const categoryValueLabels = @Json.Serialize(Model.CategoryValues.Keys);
+        const categoryValues = @Json.Serialize(Model.CategoryValues.Values);
 
-        // Initialize
         $(document).ready(function() {
-            updateStockStats();
             initializeCharts();
-            loadRestockRecommendations();
         });
 
-        function updateStockStats() {
-            const rows = $('.stock-row');
-            const totalProducts = rows.length;
-            const lowStock = rows.filter('[data-status="low"]').length;
-            const criticalStock = rows.filter('[data-status="critical"]').length;
-            const outOfStock = rows.filter('[data-status="out"]').length;
-
-            // Calculate total stock value
-            let totalValue = 0;
-            rows.each(function() {
-                const valueText = $(this).find('td:nth-child(7) strong').text();
-                const value = parseFloat(valueText.replace(/[^0-9.-]+/g, ''));
-                if (!isNaN(value)) totalValue += value;
-            });
-
-            $('#totalProducts').text(totalProducts);
-            $('#lowStockCount').text(lowStock + criticalStock);
-            $('#outOfStockCount').text(outOfStock);
-            $('#totalStockValue').text('$' + totalValue.toLocaleString('en-US', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            }));
-        }
-
         function initializeCharts() {
-            // Category Distribution Chart
             const categoryCtx = document.getElementById('categoryChart').getContext('2d');
-            categoryChartInstance = new Chart(categoryCtx, {
+            new Chart(categoryCtx, {
                 type: 'pie',
                 data: {
-                    labels: ['Tablets', 'Syrups', 'Injectables', 'Capsules', 'Ointments'],
+                    labels: categoryLabels,
                     datasets: [{
-                        data: [45, 25, 15, 10, 5],
-                        backgroundColor: [
-                            '#0d6efd', // Blue
-                            '#198754', // Green
-                            '#ffc107', // Yellow
-                            '#dc3545', // Red
-                            '#6c757d'  // Gray
-                        ]
+                        data: categoryQuantities,
+                        backgroundColor: ['#0d6efd', '#198754', '#ffc107', '#dc3545', '#6c757d', '#20c997', '#6610f2', '#fd7e14']
                     }]
                 },
                 options: {
                     responsive: true,
                     plugins: {
-                        legend: {
-                            position: 'right'
-                        },
+                        legend: { position: 'right' },
                         tooltip: {
                             callbacks: {
                                 label: function(context) {
                                     const label = context.label || '';
                                     const value = context.raw || 0;
-                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                                    const percentage = Math.round((value / total) * 100);
-                                    return `${label}: ${value} products (${percentage}%)`;
+                                    return `${label}: ${value} units`;
                                 }
                             }
                         }
@@ -432,107 +430,28 @@
                 }
             });
 
-            // Stock Value Chart
             const valueCtx = document.getElementById('valueChart').getContext('2d');
-            valueChartInstance = new Chart(valueCtx, {
+            new Chart(valueCtx, {
                 type: 'bar',
                 data: {
-                    labels: ['Tablets', 'Syrups', 'Injectables', 'Capsules', 'Ointments'],
+                    labels: categoryValueLabels,
                     datasets: [{
                         label: 'Stock Value ($)',
-                        data: [45000, 28000, 35000, 15000, 8000],
+                        data: categoryValues,
                         backgroundColor: '#198754'
                     }]
                 },
                 options: {
                     responsive: true,
-                    plugins: {
-                        legend: {
-                            display: false
-                        }
-                    },
+                    plugins: { legend: { display: false } },
                     scales: {
                         y: {
                             beginAtZero: true,
-                            ticks: {
-                                callback: function(value) {
-                                    return '$' + value.toLocaleString();
-                                }
-                            }
+                            ticks: { callback: function(value) { return '$' + value.toLocaleString(); } }
                         }
                     }
                 }
             });
-        }
-
-        function loadRestockRecommendations() {
-            // Mock data
-            const recommendations = [
-                { product: 'Paracetamol 500mg', current: 20, required: 100, urgency: 'high' },
-                { product: 'Amoxicillin Capsules', current: 35, required: 150, urgency: 'medium' },
-                { product: 'Vitamin C Tablets', current: 40, required: 120, urgency: 'medium' },
-                { product: 'Cough Syrup', current: 15, required: 80, urgency: 'high' },
-                { product: 'Ibuprofen Tablets', current: 60, required: 150, urgency: 'low' }
-            ];
-
-            $('#restockRecommendations').empty();
-            recommendations.forEach(rec => {
-                const urgencyClass = rec.urgency === 'high' ? 'danger' :
-                                    rec.urgency === 'medium' ? 'warning' : 'info';
-                const urgencyIcon = rec.urgency === 'high' ? 'exclamation-triangle' :
-                                  rec.urgency === 'medium' ? 'exclamation-circle' : 'info-circle';
-
-                $('#restockRecommendations').append(`
-                    <div class="list-group-item">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <strong>${rec.product}</strong><br>
-                                <small class="text-muted">Current: ${rec.current} | Required: ${rec.required}</small>
-                            </div>
-                            <div>
-                                <span class="badge bg-${urgencyClass}">
-                                    <i class="bi bi-${urgencyIcon}"></i> ${rec.urgency.toUpperCase()}
-                                </span>
-                                <div class="mt-1">
-                                    <small>Order: ${rec.required - rec.current} units</small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `);
-            });
-        }
-
-        // Filter functions
-        function filterByStatus(status) {
-            if (!status) {
-                $('.stock-row').show();
-            } else {
-                $('.stock-row').hide();
-                $(`.stock-row[data-status="${status}"]`).show();
-            }
-            updateStockStats();
-        }
-
-        function filterByCategory(category) {
-            if (!category) {
-                $('.stock-row').show();
-            } else {
-                $('.stock-row').hide();
-                $(`.stock-row[data-category="${category}"]`).show();
-            }
-            updateStockStats();
-        }
-
-        function filterByLocation(location) {
-            // This would filter by location in a real app
-            alert('Location filtering would be implemented with location data');
-        }
-
-        function clearFilters() {
-            $('.form-select').val('');
-            $('.stock-row').show();
-            updateStockStats();
         }
 
         function downloadStockChart() {
@@ -540,10 +459,6 @@
             link.download = 'stock-chart.png';
             link.href = document.getElementById('categoryChart').toDataURL('image/png');
             link.click();
-        }
-
-        function exportStockToExcel() {
-            alert('Exporting stock data to Excel...');
         }
 
         function printStockReport() {

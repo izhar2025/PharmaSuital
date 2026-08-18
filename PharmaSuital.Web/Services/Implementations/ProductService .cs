@@ -89,6 +89,117 @@ namespace PharmaSuital.Web.Services.Implementations
                 .ToListAsync();
         }
 
+        // Stock status thresholds mirror the badges already used in Views/Reports/Stock.cshtml:
+        // out (0) -> critical (<=SafetyStock) -> low (<=ReorderLevel) -> good.
+        private static string GetStockStatus(Product product)
+        {
+            var totalStock = product.Stocks?.Sum(s => s.Quantity) ?? 0;
+            if (totalStock == 0) return "out";
+            if (totalStock <= product.SafetyStock) return "critical";
+            if (totalStock <= product.ReorderLevel) return "low";
+            return "good";
+        }
+
+        private IQueryable<Product> FilterProductsForStockReport(int? locationId, string category)
+        {
+            var query = _context.Products
+                .Include(p => p.Batches)
+                .Include(p => p.Stocks)
+                    .ThenInclude(s => s.Location)
+                .Where(p => p.IsActive);
+
+            if (!string.IsNullOrWhiteSpace(category))
+            {
+                query = query.Where(p => p.Category == category);
+            }
+
+            if (locationId.HasValue)
+            {
+                query = query.Where(p => p.Stocks.Any(s => s.LocationId == locationId.Value));
+            }
+
+            return query;
+        }
+
+        public async Task<PagedResult<Product>> GetProductsForStockReportPagedAsync(int pageNumber, int pageSize, int? locationId = null, string category = null, string status = null)
+        {
+            pageNumber = Math.Max(pageNumber, 1);
+            pageSize = Math.Clamp(pageSize, 1, 200);
+
+            // Stock status depends on an aggregate (Sum of Stocks.Quantity) compared against per-product
+            // thresholds, which doesn't translate to SQL cleanly — materialize the filtered set first
+            // (mirrors the existing GetLowStockProductsAsync pattern), then filter/page in memory.
+            var products = await FilterProductsForStockReport(locationId, category)
+                .OrderBy(p => p.Name)
+                .ToListAsync();
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                products = products.Where(p => GetStockStatus(p) == status).ToList();
+            }
+
+            var totalCount = products.Count;
+            var items = products.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList();
+
+            return new PagedResult<Product>
+            {
+                Items = items,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
+        public async Task<(int TotalProducts, int TotalQuantity, decimal TotalValue, int LowStockCount)> GetStockSummaryAsync(int? locationId = null, string category = null)
+        {
+            var products = await FilterProductsForStockReport(locationId, category).ToListAsync();
+
+            var totalQuantity = products.Sum(p => p.Stocks?.Sum(s => s.Quantity) ?? 0);
+            var totalValue = products.Sum(p => (p.Stocks?.Sum(s => s.Quantity) ?? 0) * p.CostPrice);
+            var lowStockCount = products.Count(p => GetStockStatus(p) is "low" or "critical" or "out");
+
+            return (products.Count, totalQuantity, totalValue, lowStockCount);
+        }
+
+        public async Task<Dictionary<string, int>> GetStockQuantityByCategoryAsync(int? locationId = null)
+        {
+            var products = await FilterProductsForStockReport(locationId, null).ToListAsync();
+            return products
+                .GroupBy(p => p.Category)
+                .ToDictionary(g => g.Key, g => g.Sum(p => p.Stocks?.Sum(s => s.Quantity) ?? 0));
+        }
+
+        public async Task<Dictionary<string, decimal>> GetStockValueByCategoryAsync(int? locationId = null)
+        {
+            var products = await FilterProductsForStockReport(locationId, null).ToListAsync();
+            return products
+                .GroupBy(p => p.Category)
+                .ToDictionary(g => g.Key, g => g.Sum(p => (p.Stocks?.Sum(s => s.Quantity) ?? 0) * p.CostPrice));
+        }
+
+        public async Task<IEnumerable<RestockRecommendationViewModel>> GetRestockRecommendationsAsync(int? locationId = null)
+        {
+            var products = await FilterProductsForStockReport(locationId, null).ToListAsync();
+
+            return products
+                .Select(p =>
+                {
+                    var currentStock = p.Stocks?.Sum(s => s.Quantity) ?? 0;
+                    return new RestockRecommendationViewModel
+                    {
+                        ProductId = p.Id,
+                        ProductName = p.Name,
+                        CurrentStock = currentStock,
+                        ReorderLevel = p.ReorderLevel,
+                        SafetyStock = p.SafetyStock,
+                        SuggestedOrderQty = Math.Max(p.SafetyStock + p.ReorderLevel - currentStock, 0)
+                    };
+                })
+                .Where(r => r.CurrentStock <= r.ReorderLevel)
+                .OrderBy(r => r.CurrentStock)
+                .ToList();
+        }
+
         public async Task<Product> GetProductByIdAsync(int id)
         {
             return await _context.Products

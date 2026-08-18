@@ -84,14 +84,36 @@ namespace PharmaSuital.Web.Controllers
 
         // GET: /Reports/Stock
         [Authorize(Roles = "Admin,StoreManager")]
-        public async Task<IActionResult> Stock()
+        public async Task<IActionResult> Stock(int? locationId, string category, string status, int pageNumber = 1)
         {
-            var products = await _productService.GetAllProductsForReportAsync();
+            var productsPage = await _productService.GetProductsForStockReportPagedAsync(pageNumber, 20, locationId, category, status);
+            var summary = await _productService.GetStockSummaryAsync(locationId, category);
+            var categoryQuantities = await _productService.GetStockQuantityByCategoryAsync(locationId);
+            var categoryValues = await _productService.GetStockValueByCategoryAsync(locationId);
+            var restockRecommendations = await _productService.GetRestockRecommendationsAsync(locationId);
             var lowStockProducts = await _productService.GetLowStockProductsAsync();
+            var locations = await _locationService.GetAllLocationsAsync();
+
+            var model = new StockReportViewModel
+            {
+                Products = productsPage,
+                TotalProductCount = summary.TotalProducts,
+                TotalStockQuantity = summary.TotalQuantity,
+                TotalStockValue = summary.TotalValue,
+                LowStockCount = summary.LowStockCount,
+                CategoryQuantities = categoryQuantities,
+                CategoryValues = categoryValues,
+                RestockRecommendations = restockRecommendations.ToList(),
+                Locations = locations,
+                Categories = ProductCategories.ToList(),
+                LocationId = locationId,
+                Category = category,
+                Status = status
+            };
 
             ViewBag.LowStockProducts = lowStockProducts;
 
-            return View(products);
+            return View(model);
         }
 
         // GET: /Reports/Expiry

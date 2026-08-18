@@ -14,6 +14,14 @@ namespace PharmaSuital.Web.Services.Interfaces
         // ProductsController) aren't paying for the extra join they don't need.
         Task<IEnumerable<Product>> GetAllProductsForReportAsync();
         Task<IEnumerable<ProductBatch>> GetExpiringBatchesForReportAsync(int days);
+
+        // Stock report support (Reports/Stock) — paginated + filtered by location/category/status,
+        // plus the aggregate/chart data the report view needs.
+        Task<PagedResult<Product>> GetProductsForStockReportPagedAsync(int pageNumber, int pageSize, int? locationId = null, string category = null, string status = null);
+        Task<(int TotalProducts, int TotalQuantity, decimal TotalValue, int LowStockCount)> GetStockSummaryAsync(int? locationId = null, string category = null);
+        Task<Dictionary<string, int>> GetStockQuantityByCategoryAsync(int? locationId = null);
+        Task<Dictionary<string, decimal>> GetStockValueByCategoryAsync(int? locationId = null);
+        Task<IEnumerable<RestockRecommendationViewModel>> GetRestockRecommendationsAsync(int? locationId = null);
         Task<Product> GetProductByIdAsync(int id);
         Task<Product> GetProductBySkuAsync(string sku);
         Task<bool> CreateProductAsync(Product product);
