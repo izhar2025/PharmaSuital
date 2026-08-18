@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PharmaSuital.Models.ViewModels;
 using PharmaSuital.Web.Services.Interfaces;
 
 namespace PharmaSuital.Web.Controllers
@@ -10,18 +11,29 @@ namespace PharmaSuital.Web.Controllers
     [Authorize]
     public class ReportsController : Controller
     {
+        // Canonical product categories — matches the <select> in Views/Products/Create.cshtml/Edit.cshtml,
+        // reused here instead of the report views' previous, inconsistent hardcoded lists.
+        private static readonly string[] ProductCategories =
+        {
+            "Tablet", "Capsule", "Syrup", "Injection", "Ointment", "Cream",
+            "Drops", "Inhaler", "Powder", "Suppository", "Medical Equipment", "Other"
+        };
+
         private readonly IReportService _reportService;
         private readonly ISaleService _saleService;
         private readonly IProductService _productService;
+        private readonly ILocationService _locationService;
 
         public ReportsController(
             IReportService reportService,
             ISaleService saleService,
-            IProductService productService)
+            IProductService productService,
+            ILocationService locationService)
         {
             _reportService = reportService;
             _saleService = saleService;
             _productService = productService;
+            _locationService = locationService;
         }
 
         // GET: /Reports
@@ -32,20 +44,42 @@ namespace PharmaSuital.Web.Controllers
 
         // GET: /Reports/Sales
         [Authorize(Roles = "Admin,StoreManager")]
-        public async Task<IActionResult> Sales(DateTime? startDate, DateTime? endDate)
+        public async Task<IActionResult> Sales(DateTime? startDate, DateTime? endDate, int? locationId, string category, int pageNumber = 1)
         {
-            var start = startDate ?? DateTime.UtcNow.AddMonths(-1);
-            var end = endDate ?? DateTime.UtcNow;
+            var start = (startDate ?? DateTime.UtcNow.AddMonths(-1)).Date;
+            var end = (endDate ?? DateTime.UtcNow).Date;
 
-            var sales = await _saleService.GetSalesByDateRangeAsync(start, end);
-            var totalAmount = await _saleService.GetTotalSalesAmountAsync(start, end);
+            var salesPage = await _saleService.GetSalesReportPagedAsync(pageNumber, 20, start, end, locationId, category);
+            var totalAmount = await _saleService.GetTotalSalesAmountAsync(start, end, locationId, category);
+            var returnsCount = await _saleService.GetReturnsCountAsync(start, end, locationId, category);
+            var trendRevenue = await _saleService.GetSalesTrendAsync(start, end, locationId, category);
+            var trendCounts = await _saleService.GetSalesTrendCountsAsync(start, end, locationId, category);
+            var paymentTotals = await _saleService.GetPaymentMethodTotalsAsync(start, end, locationId, category);
+            var locationTotals = await _saleService.GetLocationTotalsAsync(start, end, category);
+            var topProducts = await _saleService.GetTopSellingProductsAsync(start, end, locationId, category);
+            var locations = await _locationService.GetAllLocationsAsync();
 
-            ViewBag.StartDate = start.ToString("yyyy-MM-dd");
-            ViewBag.EndDate = end.ToString("yyyy-MM-dd");
-            ViewBag.TotalAmount = totalAmount;
-            ViewBag.TotalTransactions = sales.Count();
+            var model = new SalesReportViewModel
+            {
+                Sales = salesPage,
+                TotalAmount = totalAmount,
+                TotalTransactions = salesPage.TotalCount,
+                TotalReturns = returnsCount,
+                TrendLabels = trendRevenue.Keys.ToList(),
+                TrendRevenue = trendRevenue.Values.ToList(),
+                TrendTransactionCounts = trendCounts.Values.ToList(),
+                PaymentMethodTotals = paymentTotals,
+                LocationTotals = locationTotals,
+                TopProducts = topProducts.ToList(),
+                Locations = locations,
+                Categories = ProductCategories.ToList(),
+                StartDate = start.ToString("yyyy-MM-dd"),
+                EndDate = end.ToString("yyyy-MM-dd"),
+                LocationId = locationId,
+                Category = category
+            };
 
-            return View(sales);
+            return View(model);
         }
 
         // GET: /Reports/Stock

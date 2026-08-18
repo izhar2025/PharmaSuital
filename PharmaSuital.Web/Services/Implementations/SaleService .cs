@@ -365,11 +365,158 @@ namespace PharmaSuital.Web.Services.Implementations
             }
         }
 
-        public async Task<decimal> GetTotalSalesAmountAsync(DateTime startDate, DateTime endDate)
+        public async Task<decimal> GetTotalSalesAmountAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null)
         {
-            return await _context.Sales
-                .Where(s => s.SaleDate >= startDate && s.SaleDate <= endDate && !s.IsReturned)
-                .SumAsync(s => s.TotalAmount);
+            var query = FilterSalesForReport(startDate, endDate, locationId, category);
+            return await query.SumAsync(s => s.TotalAmount);
+        }
+
+        // Shared filter base for the Sales report: date range + optional location + optional
+        // product-category (via any line item on the sale), excluding returned sales.
+        private IQueryable<Sale> FilterSalesForReport(DateTime startDate, DateTime endDate, int? locationId, string category)
+        {
+            var query = _context.Sales
+                .Where(s => s.SaleDate >= startDate && s.SaleDate <= endDate && !s.IsReturned);
+
+            if (locationId.HasValue)
+            {
+                query = query.Where(s => s.LocationId == locationId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(category))
+            {
+                query = query.Where(s => s.SaleItems.Any(si => si.Product.Category == category));
+            }
+
+            return query;
+        }
+
+        public async Task<PagedResult<Sale>> GetSalesReportPagedAsync(int pageNumber, int pageSize, DateTime startDate, DateTime endDate, int? locationId = null, string category = null)
+        {
+            pageNumber = Math.Max(pageNumber, 1);
+            pageSize = Math.Clamp(pageSize, 1, 200);
+
+            // Filter (which may need SaleItems.Product for the category predicate) then bring in the
+            // display-only Includes separately so the count query stays cheap.
+            var filtered = FilterSalesForReport(startDate, endDate, locationId, category);
+            var totalCount = await filtered.CountAsync();
+
+            var items = await filtered
+                .Include(s => s.Client)
+                .Include(s => s.Location)
+                .Include(s => s.SoldBy)
+                .Include(s => s.SaleItems)
+                .OrderByDescending(s => s.SaleDate)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return new PagedResult<Sale>
+            {
+                Items = items,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
+        public async Task<int> GetReturnsCountAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null)
+        {
+            var query = _context.Sales
+                .Where(s => s.SaleDate >= startDate && s.SaleDate <= endDate && s.IsReturned);
+
+            if (locationId.HasValue)
+            {
+                query = query.Where(s => s.LocationId == locationId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(category))
+            {
+                query = query.Where(s => s.SaleItems.Any(si => si.Product.Category == category));
+            }
+
+            return await query.CountAsync();
+        }
+
+        public async Task<Dictionary<string, decimal>> GetSalesTrendAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null)
+        {
+            var sales = await FilterSalesForReport(startDate, endDate, locationId, category)
+                .Select(s => new { s.SaleDate, s.TotalAmount })
+                .ToListAsync();
+
+            var result = new Dictionary<string, decimal>();
+            for (var day = startDate.Date; day <= endDate.Date; day = day.AddDays(1))
+            {
+                var label = day.ToString("MMM dd");
+                result[label] = sales.Where(s => s.SaleDate.Date == day).Sum(s => s.TotalAmount);
+            }
+            return result;
+        }
+
+        public async Task<Dictionary<string, int>> GetSalesTrendCountsAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null)
+        {
+            var sales = await FilterSalesForReport(startDate, endDate, locationId, category)
+                .Select(s => s.SaleDate)
+                .ToListAsync();
+
+            var result = new Dictionary<string, int>();
+            for (var day = startDate.Date; day <= endDate.Date; day = day.AddDays(1))
+            {
+                var label = day.ToString("MMM dd");
+                result[label] = sales.Count(d => d.Date == day);
+            }
+            return result;
+        }
+
+        public async Task<Dictionary<string, decimal>> GetPaymentMethodTotalsAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null)
+        {
+            var grouped = await FilterSalesForReport(startDate, endDate, locationId, category)
+                .GroupBy(s => s.PaymentMethod)
+                .Select(g => new { Method = g.Key, Total = g.Sum(s => s.TotalAmount) })
+                .ToListAsync();
+
+            return grouped.ToDictionary(g => g.Method ?? "Unknown", g => g.Total);
+        }
+
+        public async Task<Dictionary<string, decimal>> GetLocationTotalsAsync(DateTime startDate, DateTime endDate, string category = null)
+        {
+            var grouped = await FilterSalesForReport(startDate, endDate, null, category)
+                .Include(s => s.Location)
+                .GroupBy(s => s.Location.Name)
+                .Select(g => new { Location = g.Key, Total = g.Sum(s => s.TotalAmount) })
+                .ToListAsync();
+
+            return grouped.ToDictionary(g => g.Location ?? "Unknown", g => g.Total);
+        }
+
+        public async Task<IEnumerable<TopProductViewModel>> GetTopSellingProductsAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null, int count = 5)
+        {
+            var query = _context.SaleItems
+                .Include(si => si.Sale)
+                .Include(si => si.Product)
+                .Where(si => si.Sale.SaleDate >= startDate && si.Sale.SaleDate <= endDate && !si.Sale.IsReturned);
+
+            if (locationId.HasValue)
+            {
+                query = query.Where(si => si.Sale.LocationId == locationId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(category))
+            {
+                query = query.Where(si => si.Product.Category == category);
+            }
+
+            return await query
+                .GroupBy(si => new { si.ProductId, si.Product.Name })
+                .Select(g => new TopProductViewModel
+                {
+                    ProductName = g.Key.Name,
+                    UnitsSold = g.Sum(si => si.Quantity),
+                    Revenue = g.Sum(si => si.TotalPrice)
+                })
+                .OrderByDescending(p => p.Revenue)
+                .Take(count)
+                .ToListAsync();
         }
 
         public async Task<Dictionary<string, decimal>> GetMonthlySalesDataAsync(int year)

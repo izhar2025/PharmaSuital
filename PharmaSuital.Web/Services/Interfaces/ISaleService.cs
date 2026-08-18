@@ -22,8 +22,18 @@ namespace PharmaSuital.Web.Services.Interfaces
         /// </summary>
         Task<(bool Success, string InvoiceNumber)> CreateSaleAsync(Sale sale, List<SaleItemViewModel> items, LoanSale loan = null);
         Task<bool> ProcessReturnAsync(SaleReturn saleReturn);
-        Task<decimal> GetTotalSalesAmountAsync(DateTime startDate, DateTime endDate);
+        Task<decimal> GetTotalSalesAmountAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null);
         Task<Dictionary<string, decimal>> GetMonthlySalesDataAsync(int year);
         Task<IEnumerable<Sale>> GetRecentSalesAsync(int count = 10);
+
+        // Sales report support (Reports/Sales) — paginated + filtered by location/category, plus the
+        // aggregate/chart data the report view needs, all computed server-side rather than mocked in JS.
+        Task<PagedResult<Sale>> GetSalesReportPagedAsync(int pageNumber, int pageSize, DateTime startDate, DateTime endDate, int? locationId = null, string category = null);
+        Task<int> GetReturnsCountAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null);
+        Task<Dictionary<string, decimal>> GetSalesTrendAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null);
+        Task<Dictionary<string, int>> GetSalesTrendCountsAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null);
+        Task<Dictionary<string, decimal>> GetPaymentMethodTotalsAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null);
+        Task<Dictionary<string, decimal>> GetLocationTotalsAsync(DateTime startDate, DateTime endDate, string category = null);
+        Task<IEnumerable<TopProductViewModel>> GetTopSellingProductsAsync(DateTime startDate, DateTime endDate, int? locationId = null, string category = null, int count = 5);
     }
 }
