@@ -16,5 +16,10 @@ namespace PharmaSuital.Web.Services.Interfaces
         Task<int> GetReferralCountAsync(int clientId);
         Task<IEnumerable<Sale>> GetClientPurchaseHistoryAsync(int clientId);
         Task<decimal> GetClientTotalSpendingAsync(int clientId);
+
+        // Client report support (Reports/Clients) — one grouped query per page, not an N+1 loop
+        // over GetClientPurchaseHistoryAsync/GetClientTotalSpendingAsync/GetReferralCountAsync.
+        Task<PagedResult<ClientReportRowViewModel>> GetClientReportPagedAsync(int pageNumber, int pageSize, string searchTerm = null);
+        Task<(int TotalActiveClients, decimal TotalRevenue)> GetClientReportSummaryAsync(string searchTerm = null);
     }
 }

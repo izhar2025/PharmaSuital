@@ -522,7 +522,97 @@ namespace PharmaSuital.Web.Services.Implementations
         }
 
         // ====================================================================
-        // 5. GENERIC REPORT PDF (Placeholder for custom reports)
+        // 5. CLIENT REPORT PDF
+        // ====================================================================
+        public async Task<byte[]> GenerateClientReportPdfAsync()
+        {
+            var clients = await _context.Clients
+                .Where(c => c.IsActive)
+                .Select(c => new
+                {
+                    Name = c.FirstName + " " + c.LastName,
+                    c.Phone,
+                    TotalSpending = c.Sales.Where(s => !s.IsReturned).Sum(s => (decimal?)s.TotalAmount) ?? 0,
+                    PurchaseCount = c.Sales.Count(s => !s.IsReturned),
+                    LastPurchaseDate = c.Sales.Where(s => !s.IsReturned)
+                        .OrderByDescending(s => s.SaleDate)
+                        .Select(s => (DateTime?)s.SaleDate)
+                        .FirstOrDefault(),
+                    ReferralCount = c.Referrals.Count(r => r.IsActive)
+                })
+                .OrderByDescending(c => c.TotalSpending)
+                .ToListAsync();
+
+            var companyName = _configuration["AppSettings:CompanyName"] ?? "PharmaSuital";
+
+            var document = Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4.Landscape());
+                    page.Margin(30);
+                    page.DefaultTextStyle(x => x.FontSize(9));
+
+                    page.Header().Column(column =>
+                    {
+                        column.Item().AlignCenter().Text(companyName).FontSize(18).Bold();
+                        column.Item().AlignCenter().Text("Client Report").FontSize(14).Bold();
+                        column.Item().AlignCenter().Text($"Generated: {DateTime.UtcNow:dd MMM yyyy hh:mm tt}").FontSize(9);
+                        column.Item().PaddingTop(10).LineHorizontal(2);
+                    });
+
+                    page.Content().PaddingTop(15).Table(table =>
+                    {
+                        table.ColumnsDefinition(columns =>
+                        {
+                            columns.RelativeColumn(3);
+                            columns.RelativeColumn(2);
+                            columns.RelativeColumn(2);
+                            columns.RelativeColumn(1.5f);
+                            columns.RelativeColumn(2);
+                            columns.RelativeColumn(1.5f);
+                        });
+
+                        table.Header(header =>
+                        {
+                            header.Cell().Element(HeaderStyle).Text("Client");
+                            header.Cell().Element(HeaderStyle).Text("Phone");
+                            header.Cell().Element(HeaderStyle).Text("Total Spending");
+                            header.Cell().Element(HeaderStyle).Text("Purchases");
+                            header.Cell().Element(HeaderStyle).Text("Last Purchase");
+                            header.Cell().Element(HeaderStyle).Text("Referrals");
+
+                            static IContainer HeaderStyle(IContainer c) => c.Background(Colors.Grey.Lighten2).Padding(5).BorderBottom(1);
+                        });
+
+                        foreach (var client in clients)
+                        {
+                            table.Cell().Element(CellStyle).Text(client.Name);
+                            table.Cell().Element(CellStyle).Text(client.Phone);
+                            table.Cell().Element(CellStyle).AlignRight().Text($"${client.TotalSpending:F2}");
+                            table.Cell().Element(CellStyle).AlignCenter().Text(client.PurchaseCount.ToString());
+                            table.Cell().Element(CellStyle).Text(client.LastPurchaseDate?.ToString("dd MMM yyyy") ?? "Never");
+                            table.Cell().Element(CellStyle).AlignCenter().Text(client.ReferralCount.ToString());
+
+                            static IContainer CellStyle(IContainer c) => c.BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(5);
+                        }
+                    });
+
+                    page.Footer().AlignCenter().Text(text =>
+                    {
+                        text.Span("Page ");
+                        text.CurrentPageNumber();
+                        text.Span(" of ");
+                        text.TotalPages();
+                    });
+                });
+            });
+
+            return await Task.Run(() => document.GeneratePdf());
+        }
+
+        // ====================================================================
+        // 6. GENERIC REPORT PDF (Placeholder for custom reports)
         // ====================================================================
         public async Task<byte[]> GenerateReportPdfAsync(string title, object data)
         {

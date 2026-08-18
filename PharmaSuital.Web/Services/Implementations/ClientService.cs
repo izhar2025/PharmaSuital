@@ -165,5 +165,67 @@ namespace PharmaSuital.Web.Services.Implementations
                 .Where(s => s.ClientId == clientId && !s.IsReturned)
                 .SumAsync(s => s.TotalAmount);
         }
+
+        private IQueryable<Client> FilterClientsForReport(string searchTerm)
+        {
+            var query = _context.Clients.Where(c => c.IsActive);
+
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                query = query.Where(c =>
+                    c.FirstName.Contains(searchTerm) ||
+                    c.LastName.Contains(searchTerm) ||
+                    c.Phone.Contains(searchTerm) ||
+                    c.Email.Contains(searchTerm));
+            }
+
+            return query;
+        }
+
+        public async Task<PagedResult<ClientReportRowViewModel>> GetClientReportPagedAsync(int pageNumber, int pageSize, string searchTerm = null)
+        {
+            pageNumber = Math.Max(pageNumber, 1);
+            pageSize = Math.Clamp(pageSize, 1, 200);
+
+            var filtered = FilterClientsForReport(searchTerm);
+            var totalCount = await filtered.CountAsync();
+
+            var items = await filtered
+                .OrderBy(c => c.LastName).ThenBy(c => c.FirstName)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .Select(c => new ClientReportRowViewModel
+                {
+                    ClientId = c.Id,
+                    Name = c.FirstName + " " + c.LastName,
+                    Phone = c.Phone,
+                    TotalSpending = c.Sales.Where(s => !s.IsReturned).Sum(s => (decimal?)s.TotalAmount) ?? 0,
+                    PurchaseCount = c.Sales.Count(s => !s.IsReturned),
+                    LastPurchaseDate = c.Sales.Where(s => !s.IsReturned)
+                        .OrderByDescending(s => s.SaleDate)
+                        .Select(s => (DateTime?)s.SaleDate)
+                        .FirstOrDefault(),
+                    ReferralCount = c.Referrals.Count(r => r.IsActive)
+                })
+                .ToListAsync();
+
+            return new PagedResult<ClientReportRowViewModel>
+            {
+                Items = items,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
+        public async Task<(int TotalActiveClients, decimal TotalRevenue)> GetClientReportSummaryAsync(string searchTerm = null)
+        {
+            var clientIds = await FilterClientsForReport(searchTerm).Select(c => c.Id).ToListAsync();
+            var totalRevenue = await _context.Sales
+                .Where(s => s.ClientId.HasValue && clientIds.Contains(s.ClientId.Value) && !s.IsReturned)
+                .SumAsync(s => s.TotalAmount);
+
+            return (clientIds.Count, totalRevenue);
+        }
     }
 }

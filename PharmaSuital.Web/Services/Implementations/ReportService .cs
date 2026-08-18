@@ -67,7 +67,6 @@ public class ReportService : IReportService
 
     public async Task<byte[]> GenerateClientReportAsync()
     {
-        // TODO: Implement client report
-        return await _pdfService.GenerateReportPdfAsync("Client Report", "Client report coming soon");
+        return await _pdfService.GenerateClientReportPdfAsync();
     }
 }

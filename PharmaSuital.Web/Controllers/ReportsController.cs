@@ -23,17 +23,20 @@ namespace PharmaSuital.Web.Controllers
         private readonly ISaleService _saleService;
         private readonly IProductService _productService;
         private readonly ILocationService _locationService;
+        private readonly IClientService _clientService;
 
         public ReportsController(
             IReportService reportService,
             ISaleService saleService,
             IProductService productService,
-            ILocationService locationService)
+            ILocationService locationService,
+            IClientService clientService)
         {
             _reportService = reportService;
             _saleService = saleService;
             _productService = productService;
             _locationService = locationService;
+            _clientService = clientService;
         }
 
         // GET: /Reports
@@ -144,6 +147,31 @@ namespace PharmaSuital.Web.Controllers
             };
 
             return View(model);
+        }
+
+        // GET: /Reports/Clients
+        [Authorize(Roles = "Admin,StoreManager")]
+        public async Task<IActionResult> Clients(string searchTerm, int pageNumber = 1)
+        {
+            var clientsPage = await _clientService.GetClientReportPagedAsync(pageNumber, 20, searchTerm);
+            var summary = await _clientService.GetClientReportSummaryAsync(searchTerm);
+
+            var model = new ClientReportViewModel
+            {
+                Clients = clientsPage,
+                TotalActiveClients = summary.TotalActiveClients,
+                TotalRevenueFromClients = summary.TotalRevenue,
+                SearchTerm = searchTerm
+            };
+
+            return View(model);
+        }
+
+        [Authorize(Roles = "Admin,StoreManager")]
+        public async Task<IActionResult> DownloadClientReport()
+        {
+            var pdfBytes = await _reportService.GenerateClientReportAsync();
+            return File(pdfBytes, "application/pdf", $"ClientReport_{DateTime.UtcNow:yyyyMMdd}.pdf");
         }
 
         [Authorize(Roles = "Admin,StoreManager")]
