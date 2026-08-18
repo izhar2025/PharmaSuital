@@ -16,7 +16,7 @@ namespace PharmaSuital.Web.Services.Implementations
             _environment = environment;
         }
 
-        public async Task<string> SavePrescriptionImageAsync(IFormFile file, string invoiceNumber)
+        public async Task<string> SavePrescriptionImageAsync(IFormFile file, string uniqueToken)
         {
             try
             {
@@ -31,7 +31,7 @@ namespace PharmaSuital.Web.Services.Implementations
                     Directory.CreateDirectory(fullPath);
                 }
 
-                var fileName = $"{invoiceNumber}_{DateTime.UtcNow:yyyyMMddHHmmss}{Path.GetExtension(file.FileName)}";
+                var fileName = $"{uniqueToken}_{DateTime.UtcNow:yyyyMMddHHmmss}{Path.GetExtension(file.FileName)}";
                 var filePath = Path.Combine(fullPath, fileName);
 
                 using (var stream = new FileStream(filePath, FileMode.Create))

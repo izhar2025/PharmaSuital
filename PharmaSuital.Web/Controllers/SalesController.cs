@@ -101,11 +101,13 @@ namespace PharmaSuital.Web.Controllers
                 var user = await _userManager.GetUserAsync(User);
                 sale.SoldByUserId = user.Id;
 
-                // Handle prescription image upload
+                // Handle prescription image upload. The filename token is independent of the invoice
+                // number (which is generated atomically inside CreateSaleAsync), so a rejected/retried
+                // sale never orphans an uploaded file under a mismatched invoice number.
                 if (prescriptionImage != null)
                 {
-                    var invoiceNumber = await _saleService.GenerateInvoiceNumberAsync();
-                    var imagePath = await _fileService.SavePrescriptionImageAsync(prescriptionImage, invoiceNumber);
+                    var uniqueToken = Guid.NewGuid().ToString("N");
+                    var imagePath = await _fileService.SavePrescriptionImageAsync(prescriptionImage, uniqueToken);
                     if (imagePath != null)
                     {
                         sale.PrescriptionImagePath = imagePath;
@@ -113,11 +115,11 @@ namespace PharmaSuital.Web.Controllers
                     }
                 }
 
-                var result = await _saleService.CreateSaleAsync(sale, items);
-                if (result)
+                var (success, invoiceNumber) = await _saleService.CreateSaleAsync(sale, items);
+                if (success)
                 {
                     TempData["Success"] = "Sale completed successfully!";
-                    return RedirectToAction("Invoice", new { invoiceNumber = sale.InvoiceNumber });
+                    return RedirectToAction("Invoice", new { invoiceNumber });
                 }
                 ModelState.AddModelError("", "Failed to create sale. Check stock availability.");
             }
@@ -135,51 +137,58 @@ namespace PharmaSuital.Web.Controllers
 
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin,Pharmacist")]
         public async Task<IActionResult> CreateWithLoan(Sale sale, List<SaleItemViewModel> items,
     bool isLoan, int? numberOfInstallments, DateTime? dueDate, decimal? interestRate)
         {
+            ModelState.Remove("sale.SoldByUserId");
+            ModelState.Remove("sale.InvoiceNumber");
+            if (!ModelState.IsValid || items == null || !items.Any())
+            {
+                TempData["Error"] = "Please provide valid sale details.";
+                return RedirectToAction("Create");
+            }
+
             if (isLoan && !sale.ClientId.HasValue)
             {
                 TempData["Error"] = "Loan sales require a registered client!";
                 return RedirectToAction("Create");
             }
 
-            // Create sale first
             var user = await _userManager.GetUserAsync(User);
             sale.SoldByUserId = user.Id;
-            sale.IsLoan = isLoan;
 
-            var saleCreated = await _saleService.CreateSaleAsync(sale, items);
-            if (!saleCreated)
-            {
-                TempData["Error"] = "Failed to create sale.";
-                return RedirectToAction("Create");
-            }
-
-            // Create loan if applicable
+            // Sale creation, stock deduction, and loan eligibility/creation all happen inside a single
+            // transaction in CreateSaleAsync — if the loan is rejected, the sale never persists either.
+            LoanSale loan = null;
             if (isLoan)
             {
-                var loan = new LoanSale
+                loan = new LoanSale
                 {
-                    SaleId = sale.Id,
-                    ClientId = sale.ClientId.Value,
-                    TotalAmount = sale.TotalAmount,
+                    ClientId = sale.ClientId!.Value,
                     DueDate = dueDate,
                     InterestRate = interestRate,
                     NumberOfInstallments = numberOfInstallments,
                     ApprovedByUserId = user.Id,
                     ApprovedAt = DateTime.UtcNow
                 };
+            }
 
-                await _loanService.CreateLoanAsync(loan);
+            var (success, invoiceNumber) = await _saleService.CreateSaleAsync(sale, items, loan);
+            if (!success)
+            {
+                TempData["Error"] = isLoan
+                    ? "Failed to create sale: client is not eligible for a loan of this amount, or stock is unavailable."
+                    : "Failed to create sale. Check stock availability.";
+                return RedirectToAction("Create");
             }
 
             TempData["Success"] = isLoan ?
                 "Sale created with loan successfully!" :
                 "Sale completed successfully!";
 
-            return RedirectToAction("Invoice", new { invoiceNumber = sale.InvoiceNumber });
+            return RedirectToAction("Invoice", new { invoiceNumber });
         }
 
 

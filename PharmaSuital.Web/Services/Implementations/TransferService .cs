@@ -12,11 +12,13 @@ namespace PharmaSuital.Web.Services.Implementations
     {
         private readonly ApplicationDbContext _context;
         private readonly IStockService _stockService;
+        private readonly ILogger<TransferService> _logger;
 
-        public TransferService(ApplicationDbContext context, IStockService stockService)
+        public TransferService(ApplicationDbContext context, IStockService stockService, ILogger<TransferService> logger)
         {
             _context = context;
             _stockService = stockService;
+            _logger = logger;
         }
 
         public async Task<IEnumerable<StockTransfer>> GetAllTransfersAsync()
@@ -133,14 +135,24 @@ namespace PharmaSuital.Web.Services.Implementations
                     transfer.FromLocationId,
                     transfer.Quantity);
 
-                if (!deducted) return false;
+                if (!deducted)
+                {
+                    await transaction.RollbackAsync();
+                    return false;
+                }
 
                 // Add to destination location
-                await _stockService.AdjustStockAsync(
+                var added = await _stockService.AdjustStockAsync(
                     transfer.ProductId,
                     transfer.ToLocationId,
                     transfer.Quantity,
                     $"Transfer from {transfer.FromLocation.Name}");
+
+                if (!added)
+                {
+                    await transaction.RollbackAsync();
+                    return false;
+                }
 
                 transfer.Status = "Completed";
                 transfer.CompletedAt = DateTime.UtcNow;
@@ -149,8 +161,15 @@ namespace PharmaSuital.Web.Services.Implementations
                 await transaction.CommitAsync();
                 return true;
             }
-            catch
+            catch (DbUpdateConcurrencyException ex)
             {
+                _logger.LogWarning(ex, "Concurrency conflict completing Transfer {TransferId}", transferId);
+                await transaction.RollbackAsync();
+                return false;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to complete Transfer {TransferId}", transferId);
                 await transaction.RollbackAsync();
                 return false;
             }

@@ -81,9 +81,17 @@ namespace PharmaSuital.Models.ViewModels
     {
         public int ProductId { get; set; }
         public string ProductName { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Quantity must be greater than zero.")]
         public int Quantity { get; set; }
+
+        // Retained for display purposes only — the server always re-prices from Product.SellingPrice
+        // in SaleService.CreateSaleAsync and never trusts a posted UnitPrice/TotalPrice.
         public decimal UnitPrice { get; set; }
+
+        [Range(0, double.MaxValue, ErrorMessage = "Discount cannot be negative.")]
         public decimal Discount { get; set; }
+
         public decimal TotalPrice { get; set; }
     }
 }

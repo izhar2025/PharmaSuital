@@ -13,6 +13,7 @@ using PharmaSuital.Web.Services.Implementations;
 using PharmaSuital.Web.Services.Interfaces;
 using QuestPDF.Infrastructure;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 
 var cultureInfo = new CultureInfo("en-PK");
@@ -153,6 +154,8 @@ async Task SeedDatabase(IServiceProvider serviceProvider)
 {
     var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     var userManager = serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+    var logger = serviceProvider.GetRequiredService<ILogger<Program>>();
 
     // Seed Roles
     string[] roleNames = { "Admin", "Pharmacist", "StoreManager", "WarehouseStaff" };
@@ -165,7 +168,7 @@ async Task SeedDatabase(IServiceProvider serviceProvider)
     }
 
     // Seed Admin User
-    var adminEmail = "admin@pharmasuital.com";
+    var adminEmail = configuration["AppSettings:SeedAdminEmail"] ?? "admin@pharmasuital.com";
     var adminUser = await userManager.FindByEmailAsync(adminEmail);
 
     if (adminUser == null)
@@ -181,10 +184,50 @@ async Task SeedDatabase(IServiceProvider serviceProvider)
             EmailConfirmed = true
         };
 
-        var result = await userManager.CreateAsync(adminUser, "Admin@123");
+        var generatedPassword = GenerateRandomPassword();
+        var result = await userManager.CreateAsync(adminUser, generatedPassword);
         if (result.Succeeded)
         {
             await userManager.AddToRoleAsync(adminUser, "Admin");
+            logger.LogWarning(
+                "Seeded default admin account {Email} with a randomly generated password: {Password} " +
+                "— log in and change this password immediately. This message will not be shown again.",
+                adminEmail, generatedPassword);
+        }
+        else
+        {
+            logger.LogError("Failed to seed default admin account {Email}: {Errors}",
+                adminEmail, string.Join("; ", result.Errors.Select(e => e.Description)));
         }
     }
+}
+
+// Generates a random password that satisfies a strong policy (upper/lower/digit/symbol, 16 chars).
+static string GenerateRandomPassword()
+{
+    const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    const string lower = "abcdefghijkmnpqrstuvwxyz";
+    const string digits = "23456789";
+    const string symbols = "!@#$%^&*-_=+";
+    const string all = upper + lower + digits + symbols;
+
+    Span<char> chars = stackalloc char[16];
+    chars[0] = upper[RandomNumberGenerator.GetInt32(upper.Length)];
+    chars[1] = lower[RandomNumberGenerator.GetInt32(lower.Length)];
+    chars[2] = digits[RandomNumberGenerator.GetInt32(digits.Length)];
+    chars[3] = symbols[RandomNumberGenerator.GetInt32(symbols.Length)];
+
+    for (int i = 4; i < chars.Length; i++)
+    {
+        chars[i] = all[RandomNumberGenerator.GetInt32(all.Length)];
+    }
+
+    // Shuffle so the guaranteed-category characters aren't always in the first four positions.
+    for (int i = chars.Length - 1; i > 0; i--)
+    {
+        int j = RandomNumberGenerator.GetInt32(i + 1);
+        (chars[i], chars[j]) = (chars[j], chars[i]);
+    }
+
+    return new string(chars);
 }

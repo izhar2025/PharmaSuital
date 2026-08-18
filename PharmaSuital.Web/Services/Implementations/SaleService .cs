@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using PharmaSuital.Data;
 using PharmaSuital.Models.Entities;
 using PharmaSuital.Models.ViewModels;
@@ -13,11 +14,22 @@ namespace PharmaSuital.Web.Services.Implementations
     {
         private readonly ApplicationDbContext _context;
         private readonly IStockService _stockService;
+        private readonly ILoanService _loanService;
+        private readonly IConfiguration _configuration;
+        private readonly ILogger<SaleService> _logger;
 
-        public SaleService(ApplicationDbContext context, IStockService stockService)
+        public SaleService(
+            ApplicationDbContext context,
+            IStockService stockService,
+            ILoanService loanService,
+            IConfiguration configuration,
+            ILogger<SaleService> logger)
         {
             _context = context;
             _stockService = stockService;
+            _loanService = loanService;
+            _configuration = configuration;
+            _logger = logger;
         }
 
         public async Task<Sale> GetSaleByIdAsync(int id)
@@ -99,42 +111,67 @@ namespace PharmaSuital.Web.Services.Implementations
             return $"{prefix}-{(lastNumber + 1):D4}";
         }
 
-        public async Task<bool> CreateSaleAsync(Sale sale, List<SaleItemViewModel> items)
+        private const int MaxInvoiceNumberRetries = 5;
+
+        public async Task<(bool Success, string InvoiceNumber)> CreateSaleAsync(Sale sale, List<SaleItemViewModel> items, LoanSale loan = null)
         {
+            if (items == null || items.Count == 0)
+                return (false, null);
+
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
-                // Generate invoice number
-                sale.InvoiceNumber = await GenerateInvoiceNumberAsync();
                 sale.SaleDate = DateTime.UtcNow;
 
-                // Calculate totals
+                // Calculate totals. Prices are always taken from the product record, never from the
+                // client-supplied item — a posted UnitPrice/TotalPrice must never be trusted.
                 decimal subTotal = 0;
                 var saleItems = new List<SaleItem>();
 
                 foreach (var item in items)
                 {
+                    if (item.Quantity <= 0)
+                    {
+                        _logger.LogWarning("Rejected sale: non-positive quantity {Quantity} for Product {ProductId}", item.Quantity, item.ProductId);
+                        await transaction.RollbackAsync();
+                        return (false, null);
+                    }
+
                     var product = await _context.Products.FindAsync(item.ProductId);
-                    if (product == null) return false;
+                    if (product == null)
+                    {
+                        await transaction.RollbackAsync();
+                        return (false, null);
+                    }
 
                     // Check stock availability
                     var stock = await _stockService.GetStockAsync(item.ProductId, sale.LocationId);
                     if (stock == null || stock.Quantity < item.Quantity)
-                        return false;
+                    {
+                        await transaction.RollbackAsync();
+                        return (false, null);
+                    }
+
+                    var lineSubtotal = product.SellingPrice * item.Quantity;
+                    var discount = Math.Clamp(item.Discount, 0, lineSubtotal);
+                    if (discount != item.Discount)
+                    {
+                        _logger.LogWarning("Clamped out-of-range discount {PostedDiscount} to {ClampedDiscount} for Product {ProductId}", item.Discount, discount, item.ProductId);
+                    }
 
                     var saleItem = new SaleItem
                     {
                         ProductId = item.ProductId,
                         Quantity = item.Quantity,
-                        UnitPrice = item.UnitPrice > 0 ? item.UnitPrice : product.SellingPrice,
-                        Discount = item.Discount,
-                        TotalPrice = (item.UnitPrice > 0 ? item.UnitPrice : product.SellingPrice) * item.Quantity - item.Discount
+                        UnitPrice = product.SellingPrice,
+                        Discount = discount,
+                        TotalPrice = lineSubtotal - discount
                     };
 
                     saleItems.Add(saleItem);
                     subTotal += saleItem.TotalPrice;
 
-                    // Deduct stock (FIFO - using oldest batch first)
+                    // Deduct stock (FEFO - using nearest-expiry batch first)
                     var batches = await _context.ProductBatches
                         .Where(b => b.ProductId == item.ProductId && b.RemainingQuantity > 0)
                         .OrderBy(b => b.ExpiryDate)
@@ -146,32 +183,107 @@ namespace PharmaSuital.Web.Services.Implementations
                         if (remainingQty <= 0) break;
 
                         int deductQty = Math.Min(batch.RemainingQuantity, remainingQty);
-                        await _stockService.DeductStockAsync(item.ProductId, sale.LocationId, deductQty, batch.Id);
+                        if (!await _stockService.DeductStockAsync(item.ProductId, sale.LocationId, deductQty, batch.Id))
+                        {
+                            await transaction.RollbackAsync();
+                            return (false, null);
+                        }
                         remainingQty -= deductQty;
                     }
 
                     if (remainingQty > 0)
                     {
                         // Deduct remaining from general stock
-                        await _stockService.DeductStockAsync(item.ProductId, sale.LocationId, remainingQty);
+                        if (!await _stockService.DeductStockAsync(item.ProductId, sale.LocationId, remainingQty))
+                        {
+                            await transaction.RollbackAsync();
+                            return (false, null);
+                        }
                     }
                 }
 
                 sale.SubTotal = subTotal;
+
+                // Tax is always computed server-side from configuration — never trust a posted TaxAmount.
+                var taxRate = _configuration.GetValue<decimal?>("AppSettings:DefaultTaxRate") ?? 0m;
+                sale.TaxAmount = Math.Round(subTotal * taxRate, 2);
+
+                // A posted DiscountAmount must fall within [0, subTotal]; anything else is rejected outright
+                // rather than silently clamped, since an order-level discount is a deliberate user choice.
+                if (sale.DiscountAmount < 0 || sale.DiscountAmount > subTotal)
+                {
+                    _logger.LogWarning("Rejected sale: DiscountAmount {DiscountAmount} out of range for SubTotal {SubTotal}", sale.DiscountAmount, subTotal);
+                    await transaction.RollbackAsync();
+                    return (false, null);
+                }
+
                 sale.TotalAmount = subTotal + sale.TaxAmount - sale.DiscountAmount;
                 sale.SaleItems = saleItems;
 
                 _context.Sales.Add(sale);
-                await _context.SaveChangesAsync();
-                await transaction.CommitAsync();
 
-                return true;
+                // Invoice numbers are generated inside this transaction, immediately before the save that
+                // persists them, so a concurrent sale can never observe/reuse the same "next" number without
+                // tripping the unique index — in which case we regenerate and retry a bounded number of times.
+                var saved = false;
+                for (var attempt = 1; attempt <= MaxInvoiceNumberRetries && !saved; attempt++)
+                {
+                    sale.InvoiceNumber = await GenerateInvoiceNumberAsync();
+                    try
+                    {
+                        await _context.SaveChangesAsync();
+                        saved = true;
+                    }
+                    catch (DbUpdateException ex) when (attempt < MaxInvoiceNumberRetries && IsUniqueConstraintViolation(ex))
+                    {
+                        _logger.LogWarning(ex, "Invoice number collision on {InvoiceNumber} (attempt {Attempt}), regenerating", sale.InvoiceNumber, attempt);
+                    }
+                }
+
+                if (!saved)
+                {
+                    await transaction.RollbackAsync();
+                    return (false, null);
+                }
+
+                // If this is a loan sale, the eligibility check and loan creation happen inside this same
+                // transaction, after the sale's TotalAmount is known server-side. If the client is ineligible
+                // (or loan creation otherwise fails), the whole transaction — sale and stock deductions
+                // included — rolls back, instead of leaving a committed sale with no loan record.
+                if (loan != null)
+                {
+                    loan.SaleId = sale.Id;
+                    loan.TotalAmount = sale.TotalAmount;
+
+                    var createdLoan = await _loanService.CreateLoanAsync(loan);
+                    if (createdLoan == null)
+                    {
+                        _logger.LogWarning("Rolling back sale {InvoiceNumber}: loan creation failed for Client {ClientId}", sale.InvoiceNumber, loan.ClientId);
+                        await transaction.RollbackAsync();
+                        return (false, null);
+                    }
+                }
+
+                await transaction.CommitAsync();
+                return (true, sale.InvoiceNumber);
             }
-            catch
+            catch (DbUpdateConcurrencyException ex)
             {
+                _logger.LogWarning(ex, "Concurrency conflict creating sale for Location {LocationId}", sale.LocationId);
                 await transaction.RollbackAsync();
-                return false;
+                return (false, null);
             }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to create sale for Location {LocationId}", sale.LocationId);
+                await transaction.RollbackAsync();
+                return (false, null);
+            }
+        }
+
+        private static bool IsUniqueConstraintViolation(DbUpdateException ex)
+        {
+            return ex.InnerException is SqlException sqlEx && (sqlEx.Number == 2601 || sqlEx.Number == 2627);
         }
 
         public async Task<bool> ProcessReturnAsync(SaleReturn saleReturn)
@@ -207,8 +319,15 @@ namespace PharmaSuital.Web.Services.Implementations
                 await transaction.CommitAsync();
                 return true;
             }
-            catch
+            catch (DbUpdateConcurrencyException ex)
             {
+                _logger.LogWarning(ex, "Concurrency conflict processing return for Sale {SaleId}", saleReturn.SaleId);
+                await transaction.RollbackAsync();
+                return false;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to process return for Sale {SaleId}", saleReturn.SaleId);
                 await transaction.RollbackAsync();
                 return false;
             }

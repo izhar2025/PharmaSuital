@@ -13,7 +13,13 @@ namespace PharmaSuital.Web.Services.Interfaces
         Task<IEnumerable<Sale>> GetSalesByLocationAsync(int locationId);
         Task<IEnumerable<Sale>> GetSalesByClientAsync(int clientId);
         Task<string> GenerateInvoiceNumberAsync();
-        Task<bool> CreateSaleAsync(Sale sale, List<SaleItemViewModel> items);
+
+        /// <summary>
+        /// Creates a sale (and, if <paramref name="loan"/> is supplied, an associated loan) as a single
+        /// atomic operation: the sale, its stock deductions, and the loan eligibility check/creation all
+        /// succeed or all roll back together. Returns the generated invoice number on success.
+        /// </summary>
+        Task<(bool Success, string InvoiceNumber)> CreateSaleAsync(Sale sale, List<SaleItemViewModel> items, LoanSale loan = null);
         Task<bool> ProcessReturnAsync(SaleReturn saleReturn);
         Task<decimal> GetTotalSalesAmountAsync(DateTime startDate, DateTime endDate);
         Task<Dictionary<string, decimal>> GetMonthlySalesDataAsync(int year);
