@@ -64,6 +64,31 @@ namespace PharmaSuital.Web.Services.Implementations
             };
         }
 
+        public async Task<IEnumerable<Product>> GetAllProductsForReportAsync()
+        {
+            return await _context.Products
+                .Include(p => p.Batches)
+                .Include(p => p.Stocks)
+                    .ThenInclude(s => s.Location)
+                .Where(p => p.IsActive)
+                .OrderBy(p => p.Name)
+                .ToListAsync();
+        }
+
+        public async Task<IEnumerable<ProductBatch>> GetExpiringBatchesForReportAsync(int days)
+        {
+            var targetDate = DateTime.UtcNow.AddDays(days);
+            return await _context.ProductBatches
+                .Include(b => b.Product)
+                .Include(b => b.Stocks)
+                    .ThenInclude(s => s.Location)
+                .Where(b => b.ExpiryDate <= targetDate &&
+                           b.ExpiryDate > DateTime.UtcNow &&
+                           b.RemainingQuantity > 0)
+                .OrderBy(b => b.ExpiryDate)
+                .ToListAsync();
+        }
+
         public async Task<Product> GetProductByIdAsync(int id)
         {
             return await _context.Products

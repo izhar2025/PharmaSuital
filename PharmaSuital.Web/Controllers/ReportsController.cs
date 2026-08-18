@@ -31,6 +31,7 @@ namespace PharmaSuital.Web.Controllers
         }
 
         // GET: /Reports/Sales
+        [Authorize(Roles = "Admin,StoreManager")]
         public async Task<IActionResult> Sales(DateTime? startDate, DateTime? endDate)
         {
             var start = startDate ?? DateTime.UtcNow.AddMonths(-1);
@@ -48,9 +49,10 @@ namespace PharmaSuital.Web.Controllers
         }
 
         // GET: /Reports/Stock
+        [Authorize(Roles = "Admin,StoreManager")]
         public async Task<IActionResult> Stock()
         {
-            var products = await _productService.GetAllProductsAsync();
+            var products = await _productService.GetAllProductsForReportAsync();
             var lowStockProducts = await _productService.GetLowStockProductsAsync();
 
             ViewBag.LowStockProducts = lowStockProducts;
@@ -59,9 +61,10 @@ namespace PharmaSuital.Web.Controllers
         }
 
         // GET: /Reports/Expiry
+        [Authorize(Roles = "Admin,Pharmacist")]
         public async Task<IActionResult> Expiry(int days = 90)
         {
-            var expiringBatches = await _productService.GetExpiringBatchesAsync(days);
+            var expiringBatches = await _productService.GetExpiringBatchesForReportAsync(days);
             ViewBag.Days = days;
             return View(expiringBatches);
         }

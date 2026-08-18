@@ -8,6 +8,12 @@ namespace PharmaSuital.Web.Services.Interfaces
     {
         Task<IEnumerable<Product>> GetAllProductsAsync();
         Task<PagedResult<Product>> GetProductsPagedAsync(int pageNumber, int pageSize, string searchTerm = null);
+
+        // Report-scoped variants: include Location on each Stock so report views can display it.
+        // Kept separate from GetAllProductsAsync/GetExpiringBatchesAsync so other callers (e.g.
+        // ProductsController) aren't paying for the extra join they don't need.
+        Task<IEnumerable<Product>> GetAllProductsForReportAsync();
+        Task<IEnumerable<ProductBatch>> GetExpiringBatchesForReportAsync(int days);
         Task<Product> GetProductByIdAsync(int id);
         Task<Product> GetProductBySkuAsync(string sku);
         Task<bool> CreateProductAsync(Product product);
