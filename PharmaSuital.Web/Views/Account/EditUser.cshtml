@@ -1,5 +1,5 @@
-﻿@using PharmaSuital.Models.Entities
-@model ApplicationUser
+﻿@using PharmaSuital.Models.ViewModels
+@model UserEditViewModel
 @{
     ViewData["Title"] = "Edit User";
 }
@@ -8,13 +8,11 @@
     <div class="col-md-8">
         <div class="card">
             <div class="card-header bg-primary text-white">
-                <h4 class="mb-0"><i class="bi bi-person-gear"></i> Edit User: @Model.FirstName @Model.LastName</h4>
+                <h4 class="mb-0"><i class="bi bi-person-gear"></i> Edit User: @ViewBag.FullName</h4>
             </div>
             <div class="card-body">
-                <form asp-action="EditUser" method="post">
+                <form asp-action="EditUser" asp-route-id="@ViewBag.UserId" method="post">
                     @Html.AntiForgeryToken()
-                    <input type="hidden" asp-for="Id" />
-                    <input type="hidden" asp-for="UserName" />
 
                     <div class="row">
                         <div class="col-md-6">

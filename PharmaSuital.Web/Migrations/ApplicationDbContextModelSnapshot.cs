@@ -319,6 +319,13 @@ namespace PharmaSuital.Web.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasFilter("[Email] IS NOT NULL");
+
+                    b.HasIndex("Phone")
+                        .IsUnique();
+
                     b.HasIndex("ReferredByClientId");
 
                     b.ToTable("Clients");
@@ -485,6 +492,9 @@ namespace PharmaSuital.Web.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Name")
+                        .IsUnique();
+
                     b.ToTable("Locations");
                 });
 
@@ -605,7 +615,8 @@ namespace PharmaSuital.Web.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProductId");
+                    b.HasIndex("ProductId", "BatchNumber")
+                        .IsUnique();
 
                     b.ToTable("ProductBatches");
                 });
@@ -1170,7 +1181,7 @@ namespace PharmaSuital.Web.Migrations
                     b.HasOne("PharmaSuital.Models.Entities.Product", "Product")
                         .WithMany("Batches")
                         .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Product");
@@ -1215,7 +1226,7 @@ namespace PharmaSuital.Web.Migrations
                     b.HasOne("PharmaSuital.Models.Entities.Location", "Location")
                         .WithMany("Sales")
                         .HasForeignKey("LocationId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("PharmaSuital.Models.Entities.ApplicationUser", "SoldBy")
@@ -1240,7 +1251,7 @@ namespace PharmaSuital.Web.Migrations
                     b.HasOne("PharmaSuital.Models.Entities.Product", "Product")
                         .WithMany("SaleItems")
                         .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("PharmaSuital.Models.Entities.Sale", "Sale")
@@ -1303,13 +1314,13 @@ namespace PharmaSuital.Web.Migrations
                     b.HasOne("PharmaSuital.Models.Entities.Location", "Location")
                         .WithMany("Stocks")
                         .HasForeignKey("LocationId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("PharmaSuital.Models.Entities.Product", "Product")
                         .WithMany("Stocks")
                         .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Batch");

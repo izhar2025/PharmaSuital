@@ -164,14 +164,26 @@ namespace PharmaSuital.Web.Controllers
             {
                 return NotFound();
             }
-            return View(user);
+
+            var model = new UserEditViewModel
+            {
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+                Email = user.Email,
+                PhoneNumber = user.PhoneNumber,
+                Role = user.Role,
+                IsActive = user.IsActive
+            };
+            ViewBag.UserId = user.Id;
+            ViewBag.FullName = $"{user.FirstName} {user.LastName}";
+            return View(model);
         }
 
         // POST: /Account/EditUser/5
         [HttpPost]
         [Authorize(Roles = "Admin")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EditUser(string id, ApplicationUser model, string newPassword)
+        public async Task<IActionResult> EditUser(string id, UserEditViewModel model, string newPassword)
         {
             var user = await _userManager.FindByIdAsync(id);
             if (user == null)
@@ -208,6 +220,8 @@ namespace PharmaSuital.Web.Controllers
                 ModelState.AddModelError(string.Empty, error.Description);
             }
 
+            ViewBag.UserId = id;
+            ViewBag.FullName = $"{user.FirstName} {user.LastName}";
             return View(model);
         }
 

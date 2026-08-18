@@ -9,11 +9,13 @@ namespace PharmaSuital.Web.Services.Implementations
     {
         private readonly IConfiguration _configuration;
         private readonly IWebHostEnvironment _environment;
+        private readonly ILogger<FileService> _logger;
 
-        public FileService(IConfiguration configuration, IWebHostEnvironment environment)
+        public FileService(IConfiguration configuration, IWebHostEnvironment environment, ILogger<FileService> logger)
         {
             _configuration = configuration;
             _environment = environment;
+            _logger = logger;
         }
 
         public async Task<string> SavePrescriptionImageAsync(IFormFile file, string uniqueToken)
@@ -22,6 +24,21 @@ namespace PharmaSuital.Web.Services.Implementations
             {
                 if (file == null || file.Length == 0)
                     return null;
+
+                var allowedExtensions = _configuration.GetSection("AppSettings:AllowedPrescriptionExtensions").Get<string[]>()
+                    ?? Array.Empty<string>();
+                if (!ValidateFileExtension(file, allowedExtensions))
+                {
+                    _logger.LogWarning("Rejected prescription upload {FileName}: extension not in allow-list", file.FileName);
+                    return null;
+                }
+
+                var maxSize = _configuration.GetValue<long?>("AppSettings:MaxPrescriptionFileSize") ?? long.MaxValue;
+                if (!ValidateFileSize(file, maxSize))
+                {
+                    _logger.LogWarning("Rejected prescription upload {FileName}: size {Size} exceeds limit {MaxSize}", file.FileName, file.Length, maxSize);
+                    return null;
+                }
 
                 var uploadPath = _configuration["AppSettings:PrescriptionUploadPath"];
                 var fullPath = Path.Combine(_environment.ContentRootPath, uploadPath);
@@ -41,8 +58,9 @@ namespace PharmaSuital.Web.Services.Implementations
 
                 return Path.Combine(uploadPath, fileName).Replace("wwwroot", "").Replace("\\", "/");
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to save prescription image {FileName}", file?.FileName);
                 return null;
             }
         }
@@ -59,8 +77,9 @@ namespace PharmaSuital.Web.Services.Implementations
                 }
                 return false;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to delete file {FilePath}", filePath);
                 return false;
             }
         }

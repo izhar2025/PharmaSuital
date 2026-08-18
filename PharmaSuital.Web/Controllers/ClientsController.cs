@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PharmaSuital.Models.Entities;
+using PharmaSuital.Models.ViewModels;
 using PharmaSuital.Web.Services.Interfaces;
 
 namespace PharmaSuital.Web.Controllers
@@ -67,13 +68,27 @@ namespace PharmaSuital.Web.Controllers
         // POST: /Clients/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Client client)
+        public async Task<IActionResult> Create(ClientCreateEditViewModel model)
         {
-            ModelState.Remove("Sales");
-            ModelState.Remove("Referrals");
-            ModelState.Remove("ReferredBy");
             if (ModelState.IsValid)
             {
+                var client = new Client
+                {
+                    FirstName = model.FirstName,
+                    LastName = model.LastName,
+                    Email = model.Email,
+                    Phone = model.Phone,
+                    Address = model.Address,
+                    DateOfBirth = model.DateOfBirth,
+                    Gender = model.Gender,
+                    ReferredByClientId = model.ReferredByClientId,
+                    ReferredByName = model.ReferredByName,
+                    ReferredByType = model.ReferredByType,
+                    MedicalNotes = model.MedicalNotes,
+                    Allergies = model.Allergies,
+                    IsActive = model.IsActive
+                };
+
                 var result = await _clientService.CreateClientAsync(client);
                 if (result)
                 {
@@ -85,7 +100,7 @@ namespace PharmaSuital.Web.Controllers
 
             var clients = await _clientService.GetAllClientsAsync();
             ViewBag.Clients = clients;
-            return View(client);
+            return View(model);
         }
 
         // GET: /Clients/Edit/5
@@ -97,26 +112,65 @@ namespace PharmaSuital.Web.Controllers
                 return NotFound();
             }
 
+            var model = new ClientCreateEditViewModel
+            {
+                Id = client.Id,
+                FirstName = client.FirstName,
+                LastName = client.LastName,
+                Email = client.Email,
+                Phone = client.Phone,
+                Address = client.Address,
+                DateOfBirth = client.DateOfBirth,
+                Gender = client.Gender,
+                ReferredByClientId = client.ReferredByClientId,
+                ReferredByName = client.ReferredByName,
+                ReferredByType = client.ReferredByType,
+                MedicalNotes = client.MedicalNotes,
+                Allergies = client.Allergies,
+                IsActive = client.IsActive
+            };
+
             var clients = await _clientService.GetAllClientsAsync();
             ViewBag.Clients = clients;
-            return View(client);
+            ViewBag.CreatedAt = client.CreatedAt;
+            ViewBag.UpdatedAt = client.UpdatedAt;
+            return View(model);
         }
 
         // POST: /Clients/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, Client client)
+        public async Task<IActionResult> Edit(int id, ClientCreateEditViewModel model)
         {
-            if (id != client.Id)
+            if (id != model.Id)
             {
                 return NotFound();
             }
 
-            ModelState.Remove("Sales");
-            ModelState.Remove("Referrals");
-            ModelState.Remove("ReferredBy");
             if (ModelState.IsValid)
             {
+                // Load the existing entity so CreatedAt and navigation collections are preserved —
+                // only the fields exposed on the view model are ever overwritten.
+                var client = await _clientService.GetClientByIdAsync(id);
+                if (client == null)
+                {
+                    return NotFound();
+                }
+
+                client.FirstName = model.FirstName;
+                client.LastName = model.LastName;
+                client.Email = model.Email;
+                client.Phone = model.Phone;
+                client.Address = model.Address;
+                client.DateOfBirth = model.DateOfBirth;
+                client.Gender = model.Gender;
+                client.ReferredByClientId = model.ReferredByClientId;
+                client.ReferredByName = model.ReferredByName;
+                client.ReferredByType = model.ReferredByType;
+                client.MedicalNotes = model.MedicalNotes;
+                client.Allergies = model.Allergies;
+                client.IsActive = model.IsActive;
+
                 var result = await _clientService.UpdateClientAsync(client);
                 if (result)
                 {
@@ -128,7 +182,7 @@ namespace PharmaSuital.Web.Controllers
 
             var clients = await _clientService.GetAllClientsAsync();
             ViewBag.Clients = clients;
-            return View(client);
+            return View(model);
         }
 
         // POST: /Clients/Delete/5

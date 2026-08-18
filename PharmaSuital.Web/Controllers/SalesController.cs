@@ -92,14 +92,13 @@ namespace PharmaSuital.Web.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin,Pharmacist")]
-        public async Task<IActionResult> Create(Sale sale, List<SaleItemViewModel> items, IFormFile? prescriptionImage)
+        public async Task<IActionResult> Create(SaleCreateViewModel sale, List<SaleItemViewModel> items, IFormFile? prescriptionImage)
         {
-            ModelState.Remove("sale.SoldByUserId");
-            ModelState.Remove("sale.InvoiceNumber");
             if ( ModelState.IsValid && items != null && items.Any())
             {
                 var user = await _userManager.GetUserAsync(User);
-                sale.SoldByUserId = user.Id;
+                var saleEntity = sale.ToSaleEntity();
+                saleEntity.SoldByUserId = user.Id;
 
                 // Handle prescription image upload. The filename token is independent of the invoice
                 // number (which is generated atomically inside CreateSaleAsync), so a rejected/retried
@@ -110,12 +109,12 @@ namespace PharmaSuital.Web.Controllers
                     var imagePath = await _fileService.SavePrescriptionImageAsync(prescriptionImage, uniqueToken);
                     if (imagePath != null)
                     {
-                        sale.PrescriptionImagePath = imagePath;
-                        sale.HasPrescription = true;
+                        saleEntity.PrescriptionImagePath = imagePath;
+                        saleEntity.HasPrescription = true;
                     }
                 }
 
-                var (success, invoiceNumber) = await _saleService.CreateSaleAsync(sale, items);
+                var (success, invoiceNumber) = await _saleService.CreateSaleAsync(saleEntity, items);
                 if (success)
                 {
                     TempData["Success"] = "Sale completed successfully!";
@@ -139,11 +138,9 @@ namespace PharmaSuital.Web.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin,Pharmacist")]
-        public async Task<IActionResult> CreateWithLoan(Sale sale, List<SaleItemViewModel> items,
+        public async Task<IActionResult> CreateWithLoan(SaleCreateViewModel sale, List<SaleItemViewModel> items,
     bool isLoan, int? numberOfInstallments, DateTime? dueDate, decimal? interestRate)
         {
-            ModelState.Remove("sale.SoldByUserId");
-            ModelState.Remove("sale.InvoiceNumber");
             if (!ModelState.IsValid || items == null || !items.Any())
             {
                 TempData["Error"] = "Please provide valid sale details.";
@@ -157,7 +154,8 @@ namespace PharmaSuital.Web.Controllers
             }
 
             var user = await _userManager.GetUserAsync(User);
-            sale.SoldByUserId = user.Id;
+            var saleEntity = sale.ToSaleEntity();
+            saleEntity.SoldByUserId = user.Id;
 
             // Sale creation, stock deduction, and loan eligibility/creation all happen inside a single
             // transaction in CreateSaleAsync — if the loan is rejected, the sale never persists either.
@@ -175,7 +173,7 @@ namespace PharmaSuital.Web.Controllers
                 };
             }
 
-            var (success, invoiceNumber) = await _saleService.CreateSaleAsync(sale, items, loan);
+            var (success, invoiceNumber) = await _saleService.CreateSaleAsync(saleEntity, items, loan);
             if (!success)
             {
                 TempData["Error"] = isLoan

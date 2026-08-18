@@ -51,6 +51,62 @@ namespace PharmaSuital.Data
                 .Property(p => p.SellingPrice)
                 .HasPrecision(18, 2);
 
+            // Product -> Batch/Stock/SaleItem default to Cascade delete since ProductId is required;
+            // made explicit as Restrict (matching the rest of this schema) so a hard-delete of a
+            // Product can never silently wipe historical sale/stock/batch records. Product deletion
+            // is soft (IsActive = false) everywhere in the app today — this is a safety net for any
+            // future hard-delete path.
+            builder.Entity<ProductBatch>()
+                .HasOne(pb => pb.Product)
+                .WithMany(p => p.Batches)
+                .HasForeignKey(pb => pb.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<Stock>()
+                .HasOne(s => s.Product)
+                .WithMany(p => p.Stocks)
+                .HasForeignKey(s => s.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<SaleItem>()
+                .HasOne(si => si.Product)
+                .WithMany(p => p.SaleItems)
+                .HasForeignKey(si => si.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Same reasoning for Location -> Stock/Sale.
+            builder.Entity<Stock>()
+                .HasOne(s => s.Location)
+                .WithMany(l => l.Stocks)
+                .HasForeignKey(s => s.LocationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<Sale>()
+                .HasOne(s => s.Location)
+                .WithMany(l => l.Sales)
+                .HasForeignKey(s => s.LocationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ================================================================
+            // UNIQUE CONSTRAINTS
+            // ================================================================
+            builder.Entity<Client>()
+                .HasIndex(c => c.Email)
+                .IsUnique()
+                .HasFilter("[Email] IS NOT NULL");
+
+            builder.Entity<Client>()
+                .HasIndex(c => c.Phone)
+                .IsUnique();
+
+            builder.Entity<ProductBatch>()
+                .HasIndex(pb => new { pb.ProductId, pb.BatchNumber })
+                .IsUnique();
+
+            builder.Entity<Location>()
+                .HasIndex(l => l.Name)
+                .IsUnique();
+
             // ================================================================
             // SALE CONFIGURATION
             // ================================================================

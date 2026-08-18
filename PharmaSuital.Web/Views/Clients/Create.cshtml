@@ -1,6 +1,7 @@
 ﻿@using PharmaSuital.Models.Entities
+@using PharmaSuital.Models.ViewModels
 <!-- CLIENT CREATE VIEW (Clients/Create.cshtml) - COMPLETELY REWRITTEN -->
-@model Client
+@model ClientCreateEditViewModel
 @{
     ViewData["Title"] = "Add New Client";
     var clients = ViewBag.Clients as IEnumerable<Client> ?? new List<Client>();

@@ -74,13 +74,26 @@ namespace PharmaSuital.Web.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin,Pharmacist")]
-        public async Task<IActionResult> Create(Product product)
+        public async Task<IActionResult> Create(ProductCreateEditViewModel model)
         {
-            ModelState.Remove("Stocks");
-            ModelState.Remove("Batches");
-            ModelState.Remove("SaleItems");
             if (ModelState.IsValid)
             {
+                var product = new Product
+                {
+                    SKU = model.SKU,
+                    Name = model.Name,
+                    GenericName = model.GenericName,
+                    Brand = model.Brand,
+                    Category = model.Category,
+                    Manufacturer = model.Manufacturer,
+                    Description = model.Description,
+                    CostPrice = model.CostPrice,
+                    SellingPrice = model.SellingPrice,
+                    ReorderLevel = model.ReorderLevel,
+                    SafetyStock = model.SafetyStock,
+                    IsActive = model.IsActive
+                };
+
                 var result = await _productService.CreateProductAsync(product);
                 if (result)
                 {
@@ -89,7 +102,7 @@ namespace PharmaSuital.Web.Controllers
                 }
                 ModelState.AddModelError("", "Product with this SKU already exists.");
             }
-            return View(product);
+            return View(model);
         }
 
         // GET: /Products/Edit/5
@@ -101,24 +114,62 @@ namespace PharmaSuital.Web.Controllers
             {
                 return NotFound();
             }
-            return View(product);
+
+            var model = new ProductCreateEditViewModel
+            {
+                Id = product.Id,
+                SKU = product.SKU,
+                Name = product.Name,
+                GenericName = product.GenericName,
+                Brand = product.Brand,
+                Category = product.Category,
+                Manufacturer = product.Manufacturer,
+                Description = product.Description,
+                CostPrice = product.CostPrice,
+                SellingPrice = product.SellingPrice,
+                ReorderLevel = product.ReorderLevel,
+                SafetyStock = product.SafetyStock,
+                IsActive = product.IsActive
+            };
+            ViewBag.CreatedAt = product.CreatedAt;
+            ViewBag.UpdatedAt = product.UpdatedAt;
+            return View(model);
         }
 
         // POST: /Products/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin,Pharmacist")]
-        public async Task<IActionResult> Edit(int id, Product product)
+        public async Task<IActionResult> Edit(int id, ProductCreateEditViewModel model)
         {
-            if (id != product.Id)
+            if (id != model.Id)
             {
                 return NotFound();
             }
-            ModelState.Remove("Stocks");
-            ModelState.Remove("Batches");
-            ModelState.Remove("SaleItems");
+
             if (ModelState.IsValid)
             {
+                // Load the existing entity so CreatedAt and navigation collections are preserved —
+                // only the fields exposed on the view model are ever overwritten.
+                var product = await _productService.GetProductByIdAsync(id);
+                if (product == null)
+                {
+                    return NotFound();
+                }
+
+                product.SKU = model.SKU;
+                product.Name = model.Name;
+                product.GenericName = model.GenericName;
+                product.Brand = model.Brand;
+                product.Category = model.Category;
+                product.Manufacturer = model.Manufacturer;
+                product.Description = model.Description;
+                product.CostPrice = model.CostPrice;
+                product.SellingPrice = model.SellingPrice;
+                product.ReorderLevel = model.ReorderLevel;
+                product.SafetyStock = model.SafetyStock;
+                product.IsActive = model.IsActive;
+
                 var result = await _productService.UpdateProductAsync(product);
                 if (result)
                 {
@@ -127,7 +178,7 @@ namespace PharmaSuital.Web.Controllers
                 }
                 ModelState.AddModelError("", "Failed to update product.");
             }
-            return View(product);
+            return View(model);
         }
 
         // POST: /Products/Delete/5

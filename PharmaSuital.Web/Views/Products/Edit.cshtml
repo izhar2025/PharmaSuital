@@ -1,6 +1,6 @@
-﻿@using PharmaSuital.Models.Entities
+﻿@using PharmaSuital.Models.ViewModels
 <!-- 2. PRODUCT EDIT VIEW (Products/Edit.cshtml) -->
-@model Product
+@model ProductCreateEditViewModel
 @{
     ViewData["Title"] = "Edit Product";
 }
@@ -125,8 +125,8 @@
                             <div class="alert alert-info">
                                 <i class="bi bi-info-circle"></i>
                                 <small>
-                                    Created: @Model.CreatedAt.ToString("MMM dd, yyyy") |
-                                    Last Updated: @(Model.UpdatedAt?.ToString("MMM dd, yyyy") ?? "Never")
+                                    Created: @(((DateTime?)ViewBag.CreatedAt)?.ToString("MMM dd, yyyy") ?? "-") |
+                                    Last Updated: @(((DateTime?)ViewBag.UpdatedAt)?.ToString("MMM dd, yyyy") ?? "Never")
                                 </small>
                             </div>
                         </div>
